@@ -1,0 +1,189 @@
+{
+  "level1": {
+    "1_Square_matrix_multiplication_": {
+      "mean": 8.86,
+      "std": 0.829,
+      "min": 7.24,
+      "max": 9.38,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "19_ReLU": {
+      "mean": 9.54,
+      "std": 0.106,
+      "min": 9.49,
+      "max": 10.1,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "23_Softmax": {
+      "mean": 14.6,
+      "std": 0.146,
+      "min": 14.2,
+      "max": 15.1,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "36_RMSNorm_": {
+      "mean": 31.6,
+      "std": 73.3,
+      "min": 16.6,
+      "max": 391.0,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "40_LayerNorm": {
+      "mean": 1.02,
+      "std": 0.00559,
+      "min": 1.01,
+      "max": 1.04,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "47_Sum_reduction_over_a_dimension": {
+      "mean": 6.98,
+      "std": 0.0279,
+      "min": 6.93,
+      "max": 7.03,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "50_conv_standard_2D__square_input__square_kernel": {
+      "mean": 2.78,
+      "std": 0.0182,
+      "min": 2.77,
+      "max": 2.81,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "2_Standard_matrix_multiplication_": {
+      "mean": 7.29,
+      "std": 0.0166,
+      "min": 7.27,
+      "max": 7.34,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "3_Batched_matrix_multiplication": {
+      "mean": 15.1,
+      "std": 1.5,
+      "min": 14.4,
+      "max": 18.9,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "26_GELU_": {
+      "mean": 9.67,
+      "std": 0.127,
+      "min": 9.63,
+      "max": 10.3,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "35_GroupNorm_": {
+      "mean": 31.1,
+      "std": 73.2,
+      "min": 16.1,
+      "max": 390.0,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "48_Mean_reduction_over_a_dimension": {
+      "mean": 7.0,
+      "std": 0.0313,
+      "min": 6.93,
+      "max": 7.06,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "88_MinGPTNewGelu": {
+      "mean": 0.408,
+      "std": 0.00524,
+      "min": 0.406,
+      "max": 0.433,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "97_ScaledDotProductAttention": {
+      "mean": 43.2,
+      "std": 0.205,
+      "min": 43.0,
+      "max": 43.7,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    }
+  },
+  "level2": {
+    "1_Conv2D_ReLU_BiasAdd": {
+      "mean": 5.86,
+      "std": 0.0376,
+      "min": 5.78,
+      "max": 5.91,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "12_Gemm_Multiply_LeakyReLU": {
+      "mean": 7.83,
+      "std": 0.0126,
+      "min": 7.81,
+      "max": 7.86,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "40_Matmul_Scaling_ResidualAdd": {
+      "mean": 29.5,
+      "std": 0.0262,
+      "min": 29.4,
+      "max": 29.5,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "29_Matmul_Mish_Mish": {
+      "mean": 7.86,
+      "std": 0.00782,
+      "min": 7.85,
+      "max": 7.88,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "86_Matmul_Divide_GELU": {
+      "mean": 7.83,
+      "std": 0.0145,
+      "min": 7.81,
+      "max": 7.86,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    },
+    "99_Matmul_GELU_Softmax": {
+      "mean": 7.86,
+      "std": 0.0153,
+      "min": 7.79,
+      "max": 7.88,
+      "num_trials": 25,
+      "hardware": "NVIDIA A100-SXM4-40GB",
+      "device": "cuda:0"
+    }
+  },
+  "metadata": {
+    "hardware": "NVIDIA A100-SXM4-40GB"
+  }
+}

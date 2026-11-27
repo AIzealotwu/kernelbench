@@ -1,0 +1,21 @@
+# Harbor job config: penguinharness-benchmark-kernelbench-level2-rep-train (NVIDIA GPU: A100 / H100)
+# Single-GPU deterministic timing requires n_concurrent_trials: 1
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: penguin-go/deepseek-flash
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: max
+      penguin_version: "0.2.20"
+      run_timeout: 25m
+      max_turns: 100
+datasets:
+  - path: penguinharness-benchmark-kernelbench-level2-rep-train/tasks
+    task_names:
+      - level2-002-convtranspose2d-biasadd-clamp-scaling-clamp-divide
+      - level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp
+      - level2-023-conv3d-groupnorm-mean
+      - level2-033-gemm-scale-batchnorm

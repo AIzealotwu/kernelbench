@@ -1,0 +1,12 @@
+# Secret API keys (never commit real keys)
+API/KEY.yaml
+*.key
+.env
+.vault.toml
+.project_config.toml
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+.DS_Store
+*.backup.*

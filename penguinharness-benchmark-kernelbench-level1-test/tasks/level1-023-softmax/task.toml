@@ -1,0 +1,13 @@
+version = "1.0"
+
+[metadata]
+author_name = "ScalingIntelligence & PenguinHarness"
+difficulty = "medium"
+category = "gpu-kernel-optimization"
+tags = ["cuda", "triton", "gpu", "kernelbench", "level-1", "family-activation_softmax", "official-rep35"]
+
+[agent]
+timeout_sec = 1800.0
+
+[verifier]
+timeout_sec = 600.0

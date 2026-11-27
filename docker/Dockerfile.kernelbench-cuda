@@ -1,0 +1,51 @@
+# ==============================================================================
+# KernelBench × Harbor CUDA 12.4 Container Environment (Target: NVIDIA A100 sm_80)
+# Build command:
+#   docker build -t kernelbench-harbor:cuda12.4-a100 -f docker/Dockerfile.kernelbench-cuda .
+# ==============================================================================
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    TORCH_CUDA_ARCH_LIST="8.0;9.0" \
+    TORCH_USE_CUDA_DSA="1" \
+    MAX_JOBS="8" \
+    CCACHE_DIR="/root/.ccache" \
+    CUDA_HOME="/usr/local/cuda" \
+    PATH="/usr/local/cuda/bin:${PATH}" \
+    LD_LIBRARY_PATH="/usr/local/cuda/lib64:${LD_LIBRARY_PATH}"
+
+# 1. Install system toolchains, compilers (gcc/g++/clang/ninja/ccache), and utilities
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+    git curl wget ca-certificates xz-utils tar unzip jq vim \
+    build-essential gcc-11 g++-11 clang ninja-build ccache pkg-config \
+    python3.11 python3.11-dev python3.11-venv python3-pip \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1 \
+    && update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Upgrade pip and install PyTorch 2.9.1 (CUDA 12.x), Triton 3.5.1, and KernelBench dependencies
+RUN python3 -m pip install --upgrade pip setuptools wheel packaging && \
+    python3 -m pip install \
+      "torch==2.9.1" torchvision "triton==3.5.1" \
+      ninja einops numpy tqdm pydra-config tomli tabulate \
+      datasets transformers python-dotenv pydantic pytest cupy-cuda12x
+
+# 3. Clone upstream KernelBench and install as a system library under /opt/kernelbench
+RUN python3 -m pip install openai litellm && \
+    git clone --depth 1 https://github.com/ScalingIntelligence/KernelBench.git /opt/kernelbench/repo && \
+    python3 -m pip install --no-deps --ignore-requires-python -e /opt/kernelbench/repo
+
+# 4. Clone ThunderKittens headers for optional TK backend support
+RUN git clone --depth 1 https://github.com/HazyResearch/ThunderKittens.git /opt/ThunderKittens || true
+ENV THUNDERKITTENS_ROOT="/opt/ThunderKittens"
+
+# 5. Install in-container multi-turn developer evaluation CLI (kb-eval)
+COPY harbor_kit/kb_eval_cli.py /opt/kernelbench/kb_eval_cli.py
+RUN chmod +x /opt/kernelbench/kb_eval_cli.py && \
+    ln -sf /opt/kernelbench/kb_eval_cli.py /usr/local/bin/kb-eval
+
+# 6. Prepare default workspace and persistent compilation cache
+RUN mkdir -p /workspace /root/.cache/torch_extensions /root/.ccache /logs/verifier
+WORKDIR /workspace

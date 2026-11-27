@@ -1,0 +1,28 @@
+# Harbor Docker Compose Overlay for Dedicated Single-GPU KernelBench Trials
+# Supports:
+#   - Default (GPU 0):        harbor run ... --extra-docker-compose docker/gpu-compose.yaml
+#   - Scenario A (Pin GPU N): KB_GPU_ID=2 harbor run ... --extra-docker-compose docker/gpu-compose.yaml
+#   - Scenario B (Multi-GPU): python3 rsi_bridge/run_rsi_kernelbench.py --gpus 0,1,2,3 ...
+services:
+  main:
+    shm_size: "16gb"
+    ipc: host
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=${KB_GPU_ID:-0}
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - TORCH_CUDA_ARCH_LIST=8.0
+      - TORCH_USE_CUDA_DSA=1
+      - MAX_JOBS=8
+    devices:
+      - /dev/nvidia${KB_GPU_ID:-0}:/dev/nvidia0
+      - /dev/nvidiactl:/dev/nvidiactl
+      - /dev/nvidia-modeset:/dev/nvidia-modeset
+      - /dev/nvidia-uvm:/dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${KB_GPU_ID:-0}"]
+              capabilities: [gpu]

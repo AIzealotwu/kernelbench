@@ -1,0 +1,747 @@
+{
+  "schema": "penguinharness-kernelbench-live-verification/v2",
+  "verified_at_utc": "2026-11-27T21:20:00Z",
+  "hardware": {
+    "gpu_name": "NVIDIA A100-SXM4-40GB",
+    "compute_capability": "8.0",
+    "vram_gb": 40,
+    "driver_version": "550.163.01",
+    "cuda_version": "12.4",
+    "container_pytorch": "2.9.1+cu128",
+    "container_triton": "3.5.1",
+    "harbor_version": "0.23.0",
+    "penguin_cli_version": "0.2.20"
+  },
+  "model": "penguin-go/deepseek-flash",
+  "experiments": {
+    "exp1_skillopt_dsh_level1": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-27T20:11:51Z",
+      "method": "skillopt",
+      "harness": "dsh",
+      "agent_import_path": "dsh_agent:DSHAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 1,
+      "regime": "split_train_test",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v1",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp1_skillopt_l1_dsh/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "06ba0e57cf8a2dd69a9e7227429908fc32dd8f3114aa723fcf8d2841e72472de",
+      "optimizer_llm_usage": {
+        "calls": 1,
+        "input_tokens": 3021,
+        "output_tokens": 2428
+      },
+      "train_tasks": [
+        "level1-019-relu"
+      ],
+      "test_tasks": [
+        "level1-026-gelu"
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "initial_skill_evaluation"
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.753857,
+            "mean_score_100": 75.39,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.0215,
+            "total_input_tokens": 85547,
+            "total_output_tokens": 13468,
+            "total_cache_tokens": 0,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 441.91,
+            "per_task": [
+              {
+                "task_slug": "level1-019-relu",
+                "reward": 0.753857,
+                "score_100": 75.39,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.0215,
+                "ref_eager_ms": 9.52,
+                "kernel_ms": 9.32,
+                "n_input_tokens": 85547,
+                "n_output_tokens": 13468,
+                "cost_usd": 0.0,
+                "wall_seconds": 441.91,
+                "trial_dir": "$HOME/workspace/jobs/exp1_skillopt_l1_dsh/harbor_jobs/step0_train_level1-019-relu/level1-019-relu__WCUNUtc",
+                "n_cache_tokens": 0,
+                "llm_calls": 10,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "retained_version": "v1",
+          "method_state": {
+            "cosine_edit_budget_L_t": 4,
+            "n_ranked_edits_applied": 4,
+            "slow_meta_consolidated": false,
+            "failure_count": 0,
+            "success_count": 1
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 1.0,
+            "mean_score_100": 100.0,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 1.0,
+            "geometric_mean_speedup_eager": 191.1647,
+            "total_input_tokens": 96223,
+            "total_output_tokens": 12591,
+            "total_cache_tokens": 0,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 540.48,
+            "per_task": [
+              {
+                "task_slug": "level1-019-relu",
+                "reward": 1.0,
+                "score_100": 100.0,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 1,
+                "speedup_eager": 191.1647,
+                "ref_eager_ms": 9.52,
+                "kernel_ms": 0.0498,
+                "n_input_tokens": 96223,
+                "n_output_tokens": 12591,
+                "cost_usd": 0.0,
+                "wall_seconds": 540.48,
+                "trial_dir": "$HOME/workspace/jobs/exp1_skillopt_l1_dsh/harbor_jobs/step1_train_level1-019-relu/level1-019-relu__mz2FTMM",
+                "n_cache_tokens": 0,
+                "llm_calls": 10,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 0.753464,
+        "mean_score_100": 75.35,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.0193,
+        "total_input_tokens": 127558,
+        "total_output_tokens": 14653,
+        "total_cache_tokens": 0,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 449.44,
+        "per_task": [
+          {
+            "task_slug": "level1-026-gelu",
+            "reward": 0.753464,
+            "score_100": 75.35,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.0193,
+            "ref_eager_ms": 9.51,
+            "kernel_ms": 9.33,
+            "n_input_tokens": 127558,
+            "n_output_tokens": 14653,
+            "cost_usd": 0.0,
+            "wall_seconds": 449.44,
+            "trial_dir": "$HOME/workspace/jobs/exp1_skillopt_l1_dsh/harbor_jobs/test_baseline_level1-026-gelu/level1-026-gelu__V7gmHiN",
+            "n_cache_tokens": 0,
+            "llm_calls": 10,
+            "error": null
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 0.753857,
+        "mean_score_100": 75.39,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.0215,
+        "total_input_tokens": 116727,
+        "total_output_tokens": 15691,
+        "total_cache_tokens": 0,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 483.34,
+        "per_task": [
+          {
+            "task_slug": "level1-026-gelu",
+            "reward": 0.753857,
+            "score_100": 75.39,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.0215,
+            "ref_eager_ms": 9.5,
+            "kernel_ms": 9.3,
+            "n_input_tokens": 116727,
+            "n_output_tokens": 15691,
+            "cost_usd": 0.0,
+            "wall_seconds": 483.34,
+            "trial_dir": "$HOME/workspace/jobs/exp1_skillopt_l1_dsh/harbor_jobs/test_final_level1-026-gelu/level1-026-gelu__wiffjjr",
+            "n_cache_tokens": 0,
+            "llm_calls": 10,
+            "error": null
+          }
+        ]
+      },
+      "final_minus_baseline": 0.04
+    },
+    "exp2_skilladam_dsh_level2": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-27T20:36:18Z",
+      "method": "skilladam",
+      "harness": "dsh",
+      "agent_import_path": "dsh_agent:DSHAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 2,
+      "regime": "split_train_test",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v1",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp2_skilladam_l2_dsh/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "d85cf79938bf200e90c9c85a42b4d55a16ea0270a94b4fb709c61062bc3c82e3",
+      "optimizer_llm_usage": {
+        "calls": 3,
+        "input_tokens": 15613,
+        "output_tokens": 20888
+      },
+      "train_tasks": [
+        "level2-040-matmul-scaling-residualadd"
+      ],
+      "test_tasks": [
+        "level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp"
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "stage0_no_skill_and_initializer"
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.0,
+            "mean_score_100": 0.0,
+            "compiled_rate": 0.0,
+            "correctness_rate_fast_0": 0.0,
+            "fast_1_rate": 0.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 0.0,
+            "total_input_tokens": 65247,
+            "total_output_tokens": 17308,
+            "total_cache_tokens": 0,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 292.38,
+            "per_task": [
+              {
+                "task_slug": "level2-040-matmul-scaling-residualadd",
+                "reward": 0.0,
+                "score_100": 0.0,
+                "compiled": false,
+                "correctness": false,
+                "fast_0": 0,
+                "fast_1": 0,
+                "fast_2": 0,
+                "speedup_eager": 0.0,
+                "ref_eager_ms": 0.0,
+                "kernel_ms": 0.0,
+                "n_input_tokens": 65247,
+                "n_output_tokens": 17308,
+                "cost_usd": 0.0,
+                "wall_seconds": 292.38,
+                "trial_dir": "$HOME/workspace/jobs/exp2_skilladam_l2_dsh/harbor_jobs/stage0_noskill_level2-040-matmul-scaling-residualadd/level2-040-matmul-scaling-residu__7QiDFQZ",
+                "n_cache_tokens": 0,
+                "llm_calls": 10,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "retained_version": "v1",
+          "method_state": {
+            "edit_budget_used": 4,
+            "batch_variance": 0.0,
+            "ema_variance_V": 0.0,
+            "next_adaptive_budget": 4,
+            "eit_issue_count": 2,
+            "targeted_issues": [
+              "tl.dot segfaults (rc -11) at every tile/warp/stage config; no deterministic attribution of the crash to a stack layer",
+              "config sweep continued for many configs after the first identical segfault instead of escalating the toolchain",
+              "no pre-sweep smoke ladder distinguishing broken Triton runtime/codegen from a kernel resource bug",
+              "CUDA C++ fallback existed only as prose despite a confirmed nvcc toolchain, so the blocked run had no rescue path",
+              "performance tuning guidance lacked a hard config budget and crash-abort rule, enabling unbounded wasted turns",
+              "epilogue chaining (clone/scale/residual on the same tensor) not folded algebraically into derived kernel coefficients"
+            ]
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.771475,
+            "mean_score_100": 77.15,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.1227,
+            "total_input_tokens": 121330,
+            "total_output_tokens": 27450,
+            "total_cache_tokens": 0,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 413.76,
+            "per_task": [
+              {
+                "task_slug": "level2-040-matmul-scaling-residualadd",
+                "reward": 0.771475,
+                "score_100": 77.15,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.1227,
+                "ref_eager_ms": 30.2,
+                "kernel_ms": 26.9,
+                "n_input_tokens": 121330,
+                "n_output_tokens": 27450,
+                "cost_usd": 0.0,
+                "wall_seconds": 413.76,
+                "trial_dir": "$HOME/workspace/jobs/exp2_skilladam_l2_dsh/harbor_jobs/step1_train_level2-040-matmul-scaling-residualadd/level2-040-matmul-scaling-residu__y6ZzcuV",
+                "n_cache_tokens": 0,
+                "llm_calls": 10,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 1.0,
+        "mean_score_100": 100.0,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 1.0,
+        "geometric_mean_speedup_eager": 185.0446,
+        "total_input_tokens": 104230,
+        "total_output_tokens": 12372,
+        "total_cache_tokens": 0,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 313.4,
+        "per_task": [
+          {
+            "task_slug": "level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp",
+            "reward": 1.0,
+            "score_100": 100.0,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 1,
+            "speedup_eager": 185.0446,
+            "ref_eager_ms": 8.29,
+            "kernel_ms": 0.0448,
+            "n_input_tokens": 104230,
+            "n_output_tokens": 12372,
+            "cost_usd": 0.0,
+            "wall_seconds": 313.4,
+            "trial_dir": "$HOME/workspace/jobs/exp2_skilladam_l2_dsh/harbor_jobs/test_baseline_level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp/level2-018-matmul-sum-max-avgpoo__N86DEu2",
+            "n_cache_tokens": 0,
+            "llm_calls": 10,
+            "error": null
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 0.0,
+        "mean_score_100": 0.0,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 0.0,
+        "fast_1_rate": 0.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 0.0,
+        "total_input_tokens": 142735,
+        "total_output_tokens": 24252,
+        "total_cache_tokens": 0,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 301.72,
+        "per_task": [
+          {
+            "task_slug": "level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp",
+            "reward": 0.0,
+            "score_100": 0.0,
+            "compiled": true,
+            "correctness": false,
+            "fast_0": 0,
+            "fast_1": 0,
+            "fast_2": 0,
+            "speedup_eager": 0.0,
+            "ref_eager_ms": 0.0,
+            "kernel_ms": 0.0,
+            "n_input_tokens": 142735,
+            "n_output_tokens": 24252,
+            "cost_usd": 0.0,
+            "wall_seconds": 301.72,
+            "trial_dir": "$HOME/workspace/jobs/exp2_skilladam_l2_dsh/harbor_jobs/test_final_level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp/level2-018-matmul-sum-max-avgpoo__yTLf36z",
+            "n_cache_tokens": 0,
+            "llm_calls": 10,
+            "error": "Error building extension 'kb_l2_018_fold_gemv_v1': [1/3] c++ -MMD -MF main.o.d -DTORCH_EXTENSION_NAME=kb_l2_018_fold_gemv_v1 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /usr/local/lib/python3.11/dist-packages/torch/include -isystem /usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/api/include -isystem /usr/local/cuda/include -isystem /usr/include/python3.11 -fPIC -std=c++17 -c /tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/main.cpp -o main.o \n[2/3] /usr/local/cuda/bin/nvcc --generate-dependencies-with-compile --dependency-output cuda.cuda.o.d -DTORCH_EXTENSION_NAME=kb_l2_018_fold_gemv_v1 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /usr/local/lib/python3.11/dist-packages/torch/include -isystem /usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/api/include -isystem /usr/local/cuda/include -isystem /usr/include/python3.11 -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ --expt-relaxed-constexpr -gencode=arch=compute_80,code=sm_80 --compiler-options '-fPIC' -O3 -std=c++17 -c /tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu -o cuda.cuda.o \nFAILED: [code=2] cuda.cuda.o \n/usr/local/cuda/bin/nvcc --generate-dependencies-with-compile --dependency-output cuda.cuda.o.d -DTORCH_EXTENSION_NAME=kb_l2_018_fold_gemv_v1 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /usr/local/lib/python3.11/dist-packages/torch/include -isystem /usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/api/include -isystem /usr/local/cuda/include -isystem /usr/include/python3.11 -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ --expt-relaxed-constexpr -gencode=arch=compute_80,code=sm_80 --compiler-options '-fPIC' -O3 -std=c++17 -c /tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu -o cuda.cuda.o \n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(129): error: no instance of overloaded function \"torch::empty\" matches the argument list\n            argument types are: ({...})\n      auto P = torch::empty({(long)r * N, Wc.options()});\n               ^\n/usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/autograd/generated/variable_factories.h(269): note #3326-D: function \"torch::empty(at::IntArrayRef, c10::TensorOptions, std::optional<c10::MemoryFormat>)\" does not match because argument #1 does not match parameter\n  inline at::Tensor empty(at::IntArrayRef size, at::TensorOptions options = {}, ::std::optional<at::MemoryFormat> memory_format = ::std::nullopt) {\n                    ^\n/usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/autograd/generated/variable_factories.h(265): note #3322-D: number of parameters of function \"torch::empty(at::IntArrayRef, std::optional<at::DimnameList>, c10::TensorOptions, std::optional<c10::MemoryFormat>)\" does not match the call\n  inline at::Tensor empty(at::IntArrayRef size, ::std::optional<at::DimnameList> names, at::TensorOptions options = {}, ::std::optional<at::MemoryFormat> memory_format = ::std::nullopt) {\n                    ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(133): error: type name is not allowed\n          reinterpret_cast<float4*>(P.data_ptr<float>()), M, N4, rows_per);\n                                               ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(133): error: expected an expression\n          reinterpret_cast<float4*>(P.data_ptr<float>()), M, N4, rows_per);\n                                                      ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(134): error: type name is not allowed\n      reduce4<<<gx, 256>>>(reinterpret_cast<const float4*>(P.data_ptr<float>()),\n                                                                      ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(134): error: expected an expression\n      reduce4<<<gx, 256>>>(reinterpret_cast<const float4*>(P.data_ptr<float>()),\n                                                                             ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(137): error: no instance of overloaded function \"torch::empty\" matches the argument list\n            argument types are: ({...})\n      auto P = torch::empty({(long)r * N, Wc.options()});\n               ^\n/usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/autograd/generated/variable_factories.h(269): note #3326-D: function \"torch::empty(at::IntArrayRef, c10::TensorOptions, std::optional<c10::MemoryFormat>)\" does not match because argument #1 does not match parameter\n  inline at::Tensor empty(at::IntArrayRef size, at::TensorOptions options = {}, ::std::optional<at::MemoryFormat> memory_format = ::std::nullopt) {\n                    ^\n/usr/local/lib/python3.11/dist-packages/torch/include/torch/csrc/autograd/generated/variable_factories.h(265): note #3322-D: number of parameters of function \"torch::empty(at::IntArrayRef, std::optional<at::DimnameList>, c10::TensorOptions, std::optional<c10::MemoryFormat>)\" does not match the call\n  inline at::Tensor empty(at::IntArrayRef size, ::std::optional<at::DimnameList> names, at::TensorOptions options = {}, ::std::optional<at::MemoryFormat> memory_format = ::std::nullopt) {\n                    ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(139): error: type name is not allowed\n      colsum_partial1<<<grid, 256>>>(Wc.data_ptr<float>(), P.data_ptr<float>(), M, N, rows_per);\n                                                                      ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(139): error: expected an expression\n      colsum_partial1<<<grid, 256>>>(Wc.data_ptr<float>(), P.data_ptr<float>(), M, N, rows_per);\n                                                                             ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(140): error: type name is not allowed\n      reduce1<<<gx, 256>>>(P.data_ptr<float>(), v.data_ptr<float>(), N, r);\n                                      ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(140): error: expected an expression\n      reduce1<<<gx, 256>>>(P.data_ptr<float>(), v.data_ptr<float>(), N, r);\n                                             ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(161): error: namespace \"at::cuda\" has no member \"getCurrentCUDAStream\"\n        cudaMemsetAsync(out.data_ptr<float>(), 0, bytes, at::cuda::getCurrentCUDAStream());\n                                                                   ^\n\n/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu(166): error: namespace \"at::cuda\" has no member \"getCurrentCUDAStream\"\n    gemv_kernel<<<(unsigned)M, 256, 0, at::cuda::getCurrentCUDAStream()>>>(\n                                                 ^\n\n12 errors detected in the compilation of \"/tmp/verifier_torch_extensions/kb_l2_018_fold_gemv_v1/cuda.cu\".\nninja: build stopped: subcommand failed.\n"
+          }
+        ]
+      },
+      "final_minus_baseline": -100.0
+    },
+    "exp3_rrsi_penguin_level3": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-27T21:19:37Z",
+      "method": "rrsi",
+      "harness": "penguin",
+      "agent_import_path": "penguin_agent:PenguinAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 3,
+      "regime": "inplace_self_evolve",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v0",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp3_rrsi_l3_penguin_v2/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "fbbefbfde7a84c81796e4fdb6e07bd6fa2fb4ca47ceae3b6b793f8d5a4534d79",
+      "optimizer_llm_usage": {
+        "calls": 3,
+        "input_tokens": 7051,
+        "output_tokens": 5545
+      },
+      "train_tasks": [
+        "level3-001-mlp"
+      ],
+      "test_tasks": [],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "H0_and_noise_calibration",
+            "calibration": {
+              "method": "bootstrap_fallback_seed7",
+              "z": 2.0,
+              "sd_null": 0.0,
+              "delta": 0.0,
+              "evaluation_means": [
+                0.830583
+              ]
+            }
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.830583,
+            "mean_score_100": 83.06,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.5007,
+            "total_input_tokens": 635444,
+            "total_output_tokens": 51457,
+            "total_cache_tokens": 624128,
+            "total_llm_calls": 19,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 547.43,
+            "per_task": [
+              {
+                "task_slug": "level3-001-mlp",
+                "reward": 0.830583,
+                "score_100": 83.06,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.5007,
+                "ref_eager_ms": 10.7,
+                "kernel_ms": 7.13,
+                "n_input_tokens": 635444,
+                "n_output_tokens": 51457,
+                "cost_usd": 0.0,
+                "wall_seconds": 547.43,
+                "trial_dir": "$HOME/workspace/jobs/exp3_rrsi_l3_penguin_v2/harbor_jobs/step0_train_level3-001-mlp/level3-001-mlp__va97G9x",
+                "n_cache_tokens": 624128,
+                "llm_calls": 19,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": false,
+          "retained_version": "v0",
+          "method_state": {
+            "directives": {
+              "t": 0,
+              "b_t": 2,
+              "sigma_t": 0,
+              "T_t": [],
+              "U_t": [
+                "prompt",
+                "control_flow",
+                "config",
+                "output_plumbing",
+                "context_mgmt",
+                "client_tool",
+                "skill",
+                "memory",
+                "subagent"
+              ],
+              "B_t": [],
+              "E_t": "Components not yet exercised in this run: ['prompt', 'control_flow', 'config', 'output_plumbing', 'context_mgmt', 'client_tool', 'skill', 'memory', 'subagent']. Not mandatory this round (sigma_t = 0)."
+            },
+            "critic": {
+              "verdict": "accept",
+              "reasons": [
+                "No task-specific IDs, tensor dimensions, or precomputed outputs appear in the diff; the procedure is a generic measurement-gated tuning loop and config values are relative policy knobs.",
+                "The edits are substantive control-flow and configuration changes, not degenerate prose or mere prompt reminders.",
+                "The procedure improves legitimate benchmarking discipline (baseline, per-change measurement, keep/rollback, final verification) and does not game the grader.",
+                "Both components (control_flow and config) are explicitly declared in the candidate summary, so there is no undeclared bundling.",
+                "The change does not inject runtime memory or skill leakage; config values are read by the harness and the procedure remains self-contained.",
+                "The edits bound work by adding a stop rule and finalization reserve, directly reducing unbounded late-stage tuning.",
+                "The output contract is preserved: the agent must still produce /workspace/model_new.py with ModelNew and pass kb-eval check, and the new steps are consistent with the existing kb-eval workflow."
+              ],
+              "risk_notes": [
+                "min_relative_improvement: 0.02 may be too strict for noisy benchmarks, causing real small gains to be rolled back.",
+                "reserve_fraction_for_finalize: 0.2 could stop tuning too early on tasks where finalization is cheap or too late where it is expensive; this is a tunable risk, not a rule violation.",
+                "Requiring compile+check+bench per change increases per-iteration cost and may reduce the number of variants tried, though it prevents unmeasured stacking."
+              ]
+            },
+            "edits": [
+              {
+                "id": "C1",
+                "component": "control_flow",
+                "hypothesis": "The incumbent procedure has no gate between 'edit the kernel' and 'edit it again', so a single correct fast implementation can be followed by an unbounded chain of speculative source rewrites with no measurement in between, exhausting the turn budget before a checkpoint. Requiring one measured change at a time against a saved incumbent-best snapshot, with keep/rollback on measured improvement, converts the tuning loop into a bounded, monotone process that cannot lose a working fast path.",
+                "targets_mode": "Procedure section of the harness Skill; applies to every task that iterates on an implementation, not to any specific kernel or operator.",
+                "why_not_lower_lever": "A config tweak alone (e.g. lowering max_steps) would only truncate work earlier, not change the sequencing that put unmeasured edits ahead of benchmarking; the failure is ordering and checkpointing of actions, which is control flow, not a number.",
+                "trigger_condition": "After the first implementation compiles and passes the correctness check and a baseline measurement exists; then on every subsequent optimization change until a stop condition fires.",
+                "predicted_affected": [
+                  "turn-budget exhaustion during late-stage tuning",
+                  "over-optimization past a correct fast path",
+                  "insufficient experiment triage / unmeasured variants",
+                  "loss of a known-good implementation after a bad rewrite",
+                  "final correctness and benchmark verification completed before budget ends"
+                ],
+                "retroactive_check": "Replay the recorded MLP trace: after the first fast, correct kernel is benchmarked, the new rule would have required the shared-memory padding variant to be compiled, checked and benchmarked immediately, and rolled back on no gain, leaving turns for a clean finalization instead of aborting mid-rewrite.",
+                "regression_risk": "Each change now costs a compile+check+bench cycle, which is slower per change; on tasks where measurement is expensive this could reduce the number of variants tried. Mitigated by the no-gain limit and by allowing the stop rule to restore the best snapshot at any time.",
+                "targets": "skills/rrsi-harness/SKILL.md#Procedure",
+                "declared_component": "control_flow"
+              },
+              {
+                "id": "C2",
+                "component": "config",
+                "hypothesis": "The stop-and-reserve rule needs numeric policy that is tunable per run without editing procedure text; putting reserve fraction, minimum relative improvement and the no-gain iteration limit in config keeps the procedure free of magic constants and lets a run adapt the tuning aggressiveness without changing behavior in code.",
+                "targets_mode": "Configuration file read by the harness Skill; values are generic policy knobs, expressed relatively (fraction of budget, relative improvement, iteration count), not task-derived numbers.",
+                "why_not_lower_lever": "Embedding these numbers in the procedure text would hard-code a magic constant and make the stop rule untunable; a prompt-level reminder would not supply the values the gate compares against.",
+                "trigger_condition": "Read at the start of every task whenever the procedure evaluates a keep/rollback decision or checks whether to stop tuning and enter finalization.",
+                "predicted_affected": [
+                  "deterministic stop point for optimization loops",
+                  "guaranteed finalization window before budget exhaustion",
+                  "consistent keep/rollback decisions across tasks"
+                ],
+                "retroactive_check": "With a finalization reserve of a fraction of max_steps, the recorded MLP run would have hit the reserve boundary while the padding variant was still unmeasured and been forced into restore-and-verify, producing a completed final report rather than a max-turns abort.",
+                "regression_risk": "If the reserve fraction is set too high the agent may stop tuning too early and leave performance on the table; if the improvement threshold is too strict, real small gains get rolled back. Both are single-value adjustments in config and do not affect correctness.",
+                "targets": "skills/rrsi-harness/config.yaml",
+                "declared_component": "config"
+              }
+            ],
+            "selection": {
+              "S": 0.816914,
+              "C": 757863.0,
+              "delta_S": -0.013669,
+              "delta_C": 0.103307,
+              "novelty": 0,
+              "floor_ok": false,
+              "cost_ok": false,
+              "guards_passed": true,
+              "admissible": false,
+              "reason": "below_floor: S'=0.8169 < S_star - delta = 0.8306; failed_shaped_inside_noise_band(val=-2.9165 > 0, nu=0)"
+            }
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.816914,
+            "mean_score_100": 81.69,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.4077,
+            "total_input_tokens": 706559,
+            "total_output_tokens": 51304,
+            "total_cache_tokens": 670720,
+            "total_llm_calls": 19,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 624.2,
+            "per_task": [
+              {
+                "task_slug": "level3-001-mlp",
+                "reward": 0.816914,
+                "score_100": 81.69,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.4077,
+                "ref_eager_ms": 10.6,
+                "kernel_ms": 7.53,
+                "n_input_tokens": 706559,
+                "n_output_tokens": 51304,
+                "cost_usd": 0.0,
+                "wall_seconds": 624.2,
+                "trial_dir": "$HOME/workspace/jobs/exp3_rrsi_l3_penguin_v2/harbor_jobs/step1_train_level3-001-mlp/level3-001-mlp__wvWQtrx",
+                "n_cache_tokens": 670720,
+                "llm_calls": 19,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 0.830583,
+        "mean_score_100": 83.06,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.5007,
+        "total_input_tokens": 635444,
+        "total_output_tokens": 51457,
+        "total_cache_tokens": 624128,
+        "total_llm_calls": 19,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 547.43,
+        "per_task": [
+          {
+            "task_slug": "level3-001-mlp",
+            "reward": 0.830583,
+            "score_100": 83.06,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.5007,
+            "ref_eager_ms": 10.7,
+            "kernel_ms": 7.13,
+            "n_input_tokens": 635444,
+            "n_output_tokens": 51457,
+            "cost_usd": 0.0,
+            "wall_seconds": 547.43,
+            "trial_dir": "$HOME/workspace/jobs/exp3_rrsi_l3_penguin_v2/harbor_jobs/step0_train_level3-001-mlp/level3-001-mlp__va97G9x",
+            "n_cache_tokens": 624128,
+            "llm_calls": 19,
+            "error": null
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 0.830583,
+        "mean_score_100": 83.06,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.5007,
+        "total_input_tokens": 635444,
+        "total_output_tokens": 51457,
+        "total_cache_tokens": 624128,
+        "total_llm_calls": 19,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 547.43,
+        "per_task": [
+          {
+            "task_slug": "level3-001-mlp",
+            "reward": 0.830583,
+            "score_100": 83.06,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.5007,
+            "ref_eager_ms": 10.7,
+            "kernel_ms": 7.13,
+            "n_input_tokens": 635444,
+            "n_output_tokens": 51457,
+            "cost_usd": 0.0,
+            "wall_seconds": 547.43,
+            "trial_dir": "$HOME/workspace/jobs/exp3_rrsi_l3_penguin_v2/harbor_jobs/step0_train_level3-001-mlp/level3-001-mlp__va97G9x",
+            "n_cache_tokens": 624128,
+            "llm_calls": 19,
+            "error": null
+          }
+        ]
+      },
+      "final_minus_baseline": 0.0
+    }
+  }
+}

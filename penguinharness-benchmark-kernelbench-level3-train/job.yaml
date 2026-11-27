@@ -1,0 +1,42 @@
+# Harbor job config: penguinharness-benchmark-kernelbench-level3-train (NVIDIA GPU: A100 / H100)
+# Single-GPU deterministic timing requires n_concurrent_trials: 1
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: penguin-go/deepseek-flash
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: max
+      penguin_version: "0.2.20"
+      run_timeout: 25m
+      max_turns: 100
+datasets:
+  - path: penguinharness-benchmark-kernelbench-level3-train/tasks
+    task_names:
+      - level3-002-shallowwidemlp
+      - level3-004-lenet5
+      - level3-006-googlenetinceptionmodule
+      - level3-008-resnetbasicblock
+      - level3-010-resnet101
+      - level3-012-vgg19
+      - level3-014-densenet121denseblock
+      - level3-016-densenet201
+      - level3-018-squeezenet
+      - level3-020-mobilenetv2
+      - level3-022-efficientnetb0
+      - level3-024-efficientnetb2
+      - level3-026-shufflenet
+      - level3-028-visiontransformer
+      - level3-030-swintransformerv2
+      - level3-032-convolutionalvisiontransformer
+      - level3-034-vanillarnnhidden
+      - level3-036-lstmhn
+      - level3-038-lstmbidirectional
+      - level3-040-gruhidden
+      - level3-042-grubidirectionalhidden
+      - level3-044-minigptblock
+      - level3-046-netvladwithghostclusters
+      - level3-048-mamba2returny
+      - level3-050-reluselfattention
