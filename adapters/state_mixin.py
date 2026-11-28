@@ -73,7 +73,7 @@ def sync_api_yaml_env(model_name: str | None = None) -> None:
                 if raw and not raw.startswith("${") and not raw.startswith("YOUR_"):
                     os.environ.setdefault(env_var, raw)
         pg_key = os.environ.get("PENGUIN_GO_API_KEY", "")
-        if pg_key and (not model_name or model_name.startswith("penguin-go/")):
+        if pg_key and model_name and model_name.startswith("penguin-go/"):
             os.environ.setdefault("PENGUIN_GO_BASE_URL", "https://go.penguin.ooo/api/openai")
             os.environ.setdefault("OPENAI_API_KEY", pg_key)
             os.environ.setdefault("OPENAI_BASE_URL", "https://go.penguin.ooo/api/openai")
@@ -100,11 +100,14 @@ def sync_api_yaml_env(model_name: str | None = None) -> None:
 sync_api_yaml_env()
 
 
+_STATE_ALLOWED_SUFFIXES = (".md", ".yaml", ".yml", ".json", ".toml", ".py", ".sh", ".txt")
+
+
 def extract_state_markdown_bundle(
     agent_state_tar: str | None = None,
     skill_md: str | None = None,
 ) -> tuple[str, dict[str, str]]:
-    """Extract AGENTS.md and skills/<name>/SKILL.md from a tarball or file path.
+    """Extract AGENTS.md and skills/<name>/{SKILL.md,config.yaml,tools/*,state/*,...} from a tarball or file path.
 
     Returns:
         (combined_markdown_prefix, relative_files_map)
@@ -120,10 +123,13 @@ def extract_state_markdown_bundle(
             for member in tf.getmembers():
                 if not member.isfile():
                     continue
-                rel = member.name.lstrip("./")
-                if rel == ".vault.toml" or rel.endswith("/.vault.toml"):
+                rel = member.name
+                while rel.startswith("./"):
+                    rel = rel[2:]
+                rel = rel.lstrip("/")
+                if not rel or Path(rel).name in (".vault.toml", ".project_config.toml"):
                     continue
-                if rel == "AGENTS.md" or rel.endswith("/SKILL.md") or rel.endswith(".md"):
+                if rel == "AGENTS.md" or rel.endswith("/SKILL.md") or rel.endswith(_STATE_ALLOWED_SUFFIXES):
                     fobj = tf.extractfile(member)
                     if fobj is not None:
                         text = fobj.read().decode("utf-8", errors="replace").strip()
@@ -144,7 +150,11 @@ def extract_state_markdown_bundle(
     for rel_path in sorted(files_map.keys()):
         if rel_path == "AGENTS.md":
             continue
-        sections.append(f"<!-- Evolved Skill: {rel_path} -->\n{files_map[rel_path]}")
+        if rel_path.endswith(".md"):
+            sections.append(f"<!-- Evolved Skill: {rel_path} -->\n{files_map[rel_path]}")
+        else:
+            lang = Path(rel_path).suffix.lstrip(".")
+            sections.append(f"<!-- Evolved State File: {rel_path} -->\n```{lang}\n{files_map[rel_path]}\n```")
 
     combined = "\n\n".join(sections).strip()
     return combined, files_map
@@ -182,7 +192,8 @@ class RSIStateMixin:
 
             for rel, content in files_map.items():
                 if rel.startswith("skills/"):
-                    local_skill = tmp_dir / Path(rel).name
+                    local_skill = tmp_dir / rel
+                    local_skill.parent.mkdir(parents=True, exist_ok=True)
                     local_skill.write_text(content + "\n", encoding="utf-8")
                     remote_skill = f"/opt/rsi-state/{rel}"
                     await self.exec_as_root(

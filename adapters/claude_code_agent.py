@@ -47,6 +47,22 @@ class ClaudeCodeAgent(RSIStateMixin, ClaudeCode):
             return
         await super().install(environment)
 
+    @staticmethod
+    def _ended_with_max_turns(log_file) -> bool:
+        if not log_file.exists():
+            return False
+        for line in log_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if ev.get("type") == "result" and ev.get("subtype") == "error_max_turns":
+                return True
+        return False
+
     @override
     async def run(
         self,
@@ -59,6 +75,8 @@ class ClaudeCodeAgent(RSIStateMixin, ClaudeCode):
             await super().run(augmented, environment, context)
         except Exception as exc:
             if "NonZeroAgentExitCodeError" not in type(exc).__name__:
+                raise
+            if not self._ended_with_max_turns(self.logs_dir / "claude-code.txt"):
                 raise
 
     @override

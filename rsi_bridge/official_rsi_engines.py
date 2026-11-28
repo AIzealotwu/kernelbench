@@ -452,8 +452,9 @@ def run_skillopt_step(
     llm: LLMOptimizerClient,
     out_dir: Path,
     all_task_slugs: list[str],
+    allow_slow_update: bool = True,
 ) -> tuple[str, dict[str, Any], str]:
-    """Execute one genuine SkillOpt reflection -> merge/rank -> cosine-bounded patch (+ slow/meta update on step >= 2)."""
+    """Execute one genuine SkillOpt reflection -> merge/rank -> cosine-bounded patch (+ optional slow/meta update)."""
     step_dir = out_dir / "skillopt_records" / f"step_{step_idx:02d}"
     step_dir.mkdir(parents=True, exist_ok=True)
 
@@ -480,7 +481,7 @@ def run_skillopt_step(
                 f"Propose, merge, deduplicate, and rank localized edits to the GPU Kernel Optimization Skill. "
                 f"Apply at most L_t={l_t} top localized edits. Preserve the `{SLOW_START_TAG}` ... `{SLOW_END_TAG}` block unchanged. "
                 "Return JSON: {\"failure_reflection\": \"...\", \"success_reflection\": \"...\", "
-                "\"ranked_edits\": [{\"op\": \"add|replace\", \"title\": \"...\", \"rule_markdown\": \"...\", \"rationale\": \"...\"}], "
+                "\"ranked_edits\": [{\"op\": \"add|replace|delete\", \"title\": \"...\", \"rule_markdown\": \"...\", \"rationale\": \"...\"}], "
                 "\"updated_meta_guidance\": \"...\"}"
             ),
         },
@@ -506,21 +507,35 @@ def run_skillopt_step(
     )
 
     applied_rules: list[str] = []
+    deleted_titles: list[str] = []
     for idx, edit in enumerate(ranked_edits, start=1):
-        rule_md = strip_task_identifiers_from_rule(str(edit.get("rule_markdown") or "").strip(), all_task_slugs)
+        op = str(edit.get("op") or "add").strip().lower()
         title = strip_task_identifiers_from_rule(str(edit.get("title") or f"Edit {idx}").strip(), all_task_slugs)
+        if op == "delete":
+            if title:
+                deleted_titles.append(title)
+            continue
+        rule_md = strip_task_identifiers_from_rule(str(edit.get("rule_markdown") or "").strip(), all_task_slugs)
         if rule_md:
             if rule_md.lstrip().startswith("#"):
                 applied_rules.append(rule_md)
             else:
                 applied_rules.append(f"### {title}\n{rule_md}")
 
-    if applied_rules:
+    n_applied_ops = len(applied_rules) + len(deleted_titles)
+    if applied_rules or deleted_titles:
         header_line = f"## SkillOpt Fast-Update Rules (Step {step_idx}, L_t={l_t})"
         existing_match = re.search(r"## SkillOpt Fast-Update Rules[^\n]*\n([\s\S]*)$", base_without_slow)
         if existing_match:
             existing_body = existing_match.group(1).strip()
             existing_chunks = [c.strip() for c in re.split(r"(?=^### )", existing_body, flags=re.MULTILINE) if c.strip()]
+            for del_title in deleted_titles:
+                del_norm = del_title.strip().lower()
+                existing_chunks = [
+                    c for c in existing_chunks
+                    if c.splitlines()[0].lstrip("#").strip().lower() != del_norm
+                    and del_norm not in c.splitlines()[0].lower()
+                ]
             for new_chunk in applied_rules:
                 new_heading = new_chunk.splitlines()[0].strip().lower()
                 replaced = False
@@ -532,19 +547,26 @@ def run_skillopt_step(
                         break
                 if not replaced:
                     existing_chunks.append(new_chunk)
-            merged_fast = f"{header_line}\n\n" + "\n\n".join(existing_chunks)
-            base_without_slow = re.sub(
-                r"## SkillOpt Fast-Update Rules[\s\S]*$",
-                merged_fast.strip(),
-                base_without_slow,
-            )
-        else:
+            if existing_chunks:
+                merged_fast = f"{header_line}\n\n" + "\n\n".join(existing_chunks)
+                base_without_slow = re.sub(
+                    r"## SkillOpt Fast-Update Rules[\s\S]*$",
+                    merged_fast.strip(),
+                    base_without_slow,
+                )
+            else:
+                base_without_slow = re.sub(
+                    r"\n*## SkillOpt Fast-Update Rules[\s\S]*$",
+                    "",
+                    base_without_slow,
+                ).strip()
+        elif applied_rules:
             fast_section = f"\n\n{header_line}\n\n" + "\n\n".join(applied_rules)
             base_without_slow = base_without_slow + fast_section
 
-    # Epoch-boundary Slow Update from Step 2 onward
+    # Epoch-boundary Slow Update from Step 2 onward (when bundled mode is enabled)
     slow_consolidated = False
-    if step_idx >= 2 and previous_epoch_skill_md is not None:
+    if allow_slow_update and step_idx >= 2 and previous_epoch_skill_md is not None:
         slow_sys = (
             "You are the SkillOpt Slow/Meta Consolidator (`references/training.md` §Slow and meta updates). "
             "Synthesize concise, high-level general execution guidance for the protected slow-update block. "
@@ -573,10 +595,73 @@ def run_skillopt_step(
 
     meta_info = {
         "cosine_edit_budget_L_t": l_t,
-        "n_ranked_edits_applied": len(applied_rules),
+        "n_ranked_edits_applied": n_applied_ops,
+        "n_deletions_applied": len(deleted_titles),
         "slow_meta_consolidated": slow_consolidated,
         "failure_count": len(failure_group),
         "success_count": len(success_group),
+    }
+    return candidate_skill_md, meta_info, updated_meta
+
+
+def run_skillopt_slow_update(
+    *,
+    step_idx: int,
+    previous_epoch_skill_md: str,
+    current_skill_md: str,
+    previous_epoch_evidences: list[dict[str, Any]],
+    current_epoch_evidences: list[dict[str, Any]],
+    meta_guidance: str,
+    llm: LLMOptimizerClient,
+    out_dir: Path,
+    all_task_slugs: list[str],
+) -> tuple[str, dict[str, Any], str]:
+    """Official SkillOpt Epoch-Boundary Slow/Meta Consolidator (gated separately by selection)."""
+    step_dir = out_dir / "skillopt_records" / f"step_{step_idx:02d}_slow"
+    step_dir.mkdir(parents=True, exist_ok=True)
+
+    slow_match = re.search(
+        rf"({re.escape(SLOW_START_TAG)}[\s\S]*?{re.escape(SLOW_END_TAG)})",
+        current_skill_md,
+    )
+    old_slow_block = slow_match.group(1) if slow_match else f"{SLOW_START_TAG}\n{SLOW_END_TAG}"
+    base_without_slow = (
+        current_skill_md.replace(old_slow_block, "").strip()
+        if slow_match
+        else current_skill_md.strip()
+    )
+
+    slow_sys = (
+        "You are the SkillOpt Slow/Meta Consolidator (`references/training.md` §Slow and meta updates). "
+        "Compare the previous and current epoch Skills and their paired trajectories to synthesize concise, "
+        "high-level general execution guidance for the protected slow-update block, plus optimizer meta-guidance. "
+        "Never name specific tasks or shapes. Reply with strict JSON: {\"slow_guidance_markdown\": \"...\", \"meta_guidance\": \"...\"}"
+    )
+    slow_user = json.dumps(
+        {
+            "previous_epoch_skill_md": previous_epoch_skill_md,
+            "current_epoch_skill_md": current_skill_md,
+            "previous_epoch_trajectories": previous_epoch_evidences[:8],
+            "current_epoch_trajectories": current_epoch_evidences[:8],
+            "current_meta_guidance": meta_guidance,
+        },
+        indent=2,
+    )
+    slow_reply = llm.complete_json(slow_sys, slow_user)
+    (step_dir / "slow_meta_update.json").write_text(json.dumps(slow_reply, indent=2) + "\n", encoding="utf-8")
+
+    slow_md = strip_task_identifiers_from_rule(str(slow_reply.get("slow_guidance_markdown") or "").strip(), all_task_slugs)
+    updated_meta = str(slow_reply.get("meta_guidance") or meta_guidance).strip()
+    if slow_md:
+        new_slow_block = f"{SLOW_START_TAG}\n## Consolidated Slow-Update Guidance\n{slow_md}\n{SLOW_END_TAG}"
+    else:
+        new_slow_block = old_slow_block
+
+    candidate_skill_md = f"{base_without_slow.strip()}\n\n{new_slow_block}\n"
+    (step_dir / "candidate_slow_SKILL.md").write_text(candidate_skill_md, encoding="utf-8")
+    meta_info = {
+        "slow_meta_consolidated": bool(slow_md),
+        "slow_changed": new_slow_block != old_slow_block,
     }
     return candidate_skill_md, meta_info, updated_meta
 
@@ -632,6 +717,20 @@ def run_skilladam_initialize(
     return initial_md
 
 
+def _strip_leading_frontmatter(md_text: str) -> str:
+    text = md_text.strip()
+    if text.startswith("---"):
+        m = re.match(r"^---\s*\n[\s\S]*?\n---\s*\n?", text)
+        if m:
+            return text[m.end() :].strip()
+    return text
+
+
+def _count_diff_hunks(diff_lines: list[str]) -> int:
+    """Count unified-diff hunks (`@@ ... @@`) excluding frontmatter version/description line."""
+    return sum(1 for line in diff_lines if line.startswith("@@"))
+
+
 def run_skilladam_propose(
     *,
     iteration: int,
@@ -650,41 +749,86 @@ def run_skilladam_propose(
     sys_prompt = (
         "You are the SkillAdam Proposer (`references/training.md` §Observe, propose, evaluate). "
         "Using the current Skill, latest rollout evidence, the Evolving Issue Tracker (EIT), and the current edit budget "
-        f"(at most {edit_budget} localized sections/hunks), propose a revised reusable Skill. "
+        f"(at most {edit_budget} localized unified-diff hunks), propose a revised reusable Skill body (without YAML frontmatter). "
         "Never include task slugs or task-specific constants. "
         "Reply with strict JSON: {\"rationale\": \"...\", \"targeted_issues\": [\"...\"], \"revised_skill_body_markdown\": \"...\"}"
     )
-    user_prompt = json.dumps(
-        {
-            "iteration": iteration,
-            "edit_budget_hunks": edit_budget,
-            "current_skill_md": current_skill_md,
-            "evolving_issue_tracker_EIT": eit_issues,
-            "latest_rollout_evidences": rollout_evidences,
-        },
-        indent=2,
-    )
-    reply = llm.complete_json(sys_prompt, user_prompt)
-    (iter_dir / "proposal.json").write_text(json.dumps(reply, indent=2) + "\n", encoding="utf-8")
-
+    base_payload = {
+        "iteration": iteration,
+        "edit_budget_hunks": edit_budget,
+        "current_skill_md": current_skill_md,
+        "evolving_issue_tracker_EIT": eit_issues,
+        "latest_rollout_evidences": rollout_evidences,
+    }
     today = dt.datetime.now(dt.timezone.utc).strftime(f"%Y.%m.%d.{iteration + 1}")
-    body = strip_task_identifiers_from_rule(str(reply.get("revised_skill_body_markdown") or "").strip(), all_task_slugs)
-    cand_md = (
-        f"---\n"
-        f"name: kernelbench-optimization\n"
-        f"description: \"Reusable GPU kernel optimization Skill evolved by SkillAdam (iter {iteration}).\"\n"
-        f"version: {today}\n"
-        f"---\n\n"
-        f"{body}\n"
-    )
-    diff_lines = list(
-        difflib.unified_diff(
-            current_skill_md.splitlines(keepends=True),
-            cand_md.splitlines(keepends=True),
-            fromfile="a/SKILL.md",
-            tofile="b/SKILL.md",
+    current_body = _strip_leading_frontmatter(current_skill_md)
+
+    reply: dict[str, Any] = {}
+    cand_md = current_skill_md
+    diff_lines: list[str] = []
+    hunk_count = 0
+    body = ""
+    repair_note = ""
+
+    for attempt in range(2):
+        payload = dict(base_payload)
+        if repair_note:
+            payload["repair_instruction"] = repair_note
+        reply = llm.complete_json(sys_prompt, json.dumps(payload, indent=2))
+        raw_body = _strip_leading_frontmatter(str(reply.get("revised_skill_body_markdown") or ""))
+        body = strip_task_identifiers_from_rule(raw_body, all_task_slugs).strip()
+        if not body:
+            repair_note = "Your previous reply returned an empty `revised_skill_body_markdown`. Return the complete non-empty revised Skill body."
+            continue
+        cand_md = (
+            f"---\n"
+            f"name: kernelbench-optimization\n"
+            f"description: \"Reusable GPU kernel optimization Skill evolved by SkillAdam (iter {iteration}).\"\n"
+            f"version: {today}\n"
+            f"---\n\n"
+            f"{body}\n"
         )
-    )
+        # Count hunks on body only so frontmatter version bump does not inflate hunk budget
+        body_diff_lines = list(
+            difflib.unified_diff(
+                (current_body + "\n").splitlines(keepends=True),
+                (body + "\n").splitlines(keepends=True),
+                fromfile="a/SKILL.md",
+                tofile="b/SKILL.md",
+            )
+        )
+        diff_lines = list(
+            difflib.unified_diff(
+                current_skill_md.splitlines(keepends=True),
+                cand_md.splitlines(keepends=True),
+                fromfile="a/SKILL.md",
+                tofile="b/SKILL.md",
+            )
+        )
+        hunk_count = _count_diff_hunks(body_diff_lines)
+        if hunk_count == 0:
+            repair_note = "Your previous reply made zero changes relative to current_skill_md. Make at least 1 localized edit."
+            continue
+        if hunk_count <= edit_budget:
+            break
+        repair_note = (
+            f"Your previous edit produced {hunk_count} unified-diff hunks, exceeding edit_budget={edit_budget}. "
+            f"Keep untouched sections verbatim and modify at most {edit_budget} localized regions."
+        )
+
+    is_null_or_empty = (not body) or (hunk_count == 0)
+    budget_exceeded = hunk_count > edit_budget
+    if is_null_or_empty:
+        cand_md = current_skill_md
+        diff_lines = []
+
+    reply = dict(reply)
+    reply["hunk_count"] = hunk_count
+    reply["edit_budget_hunks"] = edit_budget
+    reply["is_null_or_empty"] = is_null_or_empty
+    reply["budget_exceeded"] = budget_exceeded
+
+    (iter_dir / "proposal.json").write_text(json.dumps(reply, indent=2) + "\n", encoding="utf-8")
     (iter_dir / "candidate_diff.patch").write_text("".join(diff_lines), encoding="utf-8")
     (iter_dir / "candidate_SKILL.md").write_text(cand_md, encoding="utf-8")
     return cand_md, reply
@@ -1006,7 +1150,7 @@ def run_rrsi_round_propose_and_screen(
         prop_reply = llm.complete_json(proposer_sys, proposer_user)
         (r_dir / f"proposer_attempt_{attempt_idx}.json").write_text(json.dumps(prop_reply, indent=2) + "\n", encoding="utf-8")
 
-        raw_edits = list(prop_reply.get("edits") or [])[:b_t]
+        raw_edits = list(prop_reply.get("edits") or [])
         updated_map = prop_reply.get("updated_files") or {}
         next_files = dict(incumbent_files)
         for rel_p, content in updated_map.items():
@@ -1032,6 +1176,38 @@ def run_rrsi_round_propose_and_screen(
             ed_copy["declared_component"] = decl_comp
             ed_copy["component"] = norm_comp
             final_edits.append(ed_copy)
+
+        # Deterministic Algorithm 1 structural gates before spending Critic / measurement
+        pre_gate_errors: list[str] = []
+        if len(raw_edits) == 0:
+            pre_gate_errors.append("No edits declared: Proposer must return at least 1 edit in `edits`.")
+        elif len(raw_edits) > b_t:
+            pre_gate_errors.append(
+                f"Over annealed L0 budget: proposed {len(raw_edits)} edits, max allowed b_t={b_t}."
+            )
+        if not diff_text.strip():
+            pre_gate_errors.append("Candidate diff is empty / no-op across `updated_files`.")
+        if sigma_t == 1 and untried_t and not any(ed["component"] in untried_t for ed in final_edits):
+            pre_gate_errors.append(
+                f"Missing reserved exploration slot: sigma_t=1 requires at least one edit whose diff-verified "
+                f"component is in untried_t={untried_t}. (Structural components `client_tool`, `skill`, `memory`, "
+                "`subagent` require real changes to their corresponding files/markers, otherwise they normalize to `prompt`.)"
+            )
+
+        if pre_gate_errors:
+            critic_result = {
+                "verdict": "reject",
+                "reasons": pre_gate_errors,
+                "risk_notes": [],
+            }
+            (r_dir / f"critic_attempt_{attempt_idx}.json").write_text(json.dumps(critic_result, indent=2) + "\n", encoding="utf-8")
+            candidate_files = next_files
+            objections_block = (
+                f"\n\n=== REVIEWER OBJECTIONS (Repair {attempt_idx + 1}/{repair_rounds}) ===\n"
+                f"{json.dumps(critic_result, indent=2)}\n"
+                "Fix the budget / exploration / diff issues listed above and return the strict JSON."
+            )
+            continue
 
         state_files_text = next_files.get("skills/rrsi-harness/state/notes.yaml", "")
         critic_result = rrsi_critic_screen(

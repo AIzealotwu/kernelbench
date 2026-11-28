@@ -21,9 +21,10 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from split_manager import (
     ProblemMeta,
@@ -98,11 +99,17 @@ timeout_sec = 600.0
 
 def render_job_yaml(bench_id: str, task_slugs: List[str]) -> str:
     tasks_yaml = "\n".join(f"      - {s}" for s in task_slugs)
-    return f"""# Harbor job config: {bench_id} (NVIDIA GPU: A100 / H100)
-# Single-GPU deterministic timing requires n_concurrent_trials: 1
+    return f"""# Harbor job config: {bench_id} (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
+# Run from the repository root with the model configured in PenguinHarness (see README.md):
+#   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+#   uvx --from harbor==0.23.0 harbor run -c {bench_id}/job.yaml --job-name {bench_id}-attempt-1 -y
+# Single-GPU deterministic timing requires n_concurrent_trials: 1.
 jobs_dir: jobs
 n_attempts: 1
 n_concurrent_trials: 1
+environment:
+  extra_docker_compose:
+    - docker/gpu-compose.yaml
 agents:
   - import_path: penguin_agent:PenguinAgent
     model_name: penguin-go/deepseek-flash
@@ -219,6 +226,7 @@ def build_canonical_task_pool(
             (env_dir / "model.py").write_text(ref_code, encoding="utf-8")
             (env_dir / "Dockerfile").write_text(
                 "FROM kernelbench-harbor:cuda12.4-a100\n"
+                f"ENV KB_LEVEL={lvl}\n"
                 "WORKDIR /workspace\n"
                 "COPY model.py /workspace/model.py\n",
                 encoding="utf-8",
@@ -268,10 +276,10 @@ Task data, CUDA 12.4 container environments (`kernelbench-harbor:cuda12.4-a100`)
    docker image inspect kernelbench-harbor:cuda12.4-a100 >/dev/null 2>&1 || \\
      docker build -t kernelbench-harbor:cuda12.4-a100 -f docker/Dockerfile.kernelbench-cuda .
    ```
-3. **Adapters**: Point `PYTHONPATH` to the [shared PenguinHarness adapter](https://github.com/Prism-Shadow/penguin-harness-benchmark/tree/{adapter_sha}/agents) and `adapters/`:
+3. **Adapters**: Point `PYTHONPATH` to `adapters/` and the [shared PenguinHarness adapter](https://github.com/Prism-Shadow/penguin-harness-benchmark/tree/{adapter_sha}/agents):
    ```bash
    export ADAPTER_DIR="/path/to/penguin-harness-benchmark/agents"
-   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
    ```
 4. **Launch one trial (`-n 1` strict single-GPU serialization)**:
    ```bash
@@ -381,7 +389,7 @@ Set `ADAPTER_DIR` to the absolute path of the [shared PenguinHarness adapter](ht
 This case does not run in a Workspace. It is a GPU Harbor task: the evaluator runs it in Docker with NVIDIA Container Toolkit, Harbor 0.23.0, and the shared PenguinHarness adapter. Follow the [shared run instructions](https://github.com/Prism-Shadow/penguin-harness-benchmark/blob/main/README.md#running-a-task-for-agents) and {data_repo_url}/blob/{data_commit_sha}/README.md#running-a-task-for-agents from the root of the task data checkout at commit `{data_commit_sha}`:
 
 ```bash
-export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
 uvx --from harbor==0.23.0 harbor run -p {bench_id}/tasks -i {task_slug} \\
   -a penguin_agent:PenguinAgent -m <provider>/<model_id> \\
   --ak thinking=<level> --ak penguin_version=<penguin version> \\
@@ -477,7 +485,7 @@ def main() -> int:
     parser.add_argument("--custom-split", default=None, help="Path to custom split JSON when --split-mode=custom_json")
     parser.add_argument("--splits-dir", default="splits", help="Directory to export split manifest JSON files")
     parser.add_argument("--data-repo-url", default="https://github.com/Huaer02/kernelbench")
-    parser.add_argument("--data-commit-sha", default="0" * 40)
+    parser.add_argument("--data-commit-sha", default=None)
     parser.add_argument("--adapter-commit-sha", default="8a507af0329fed8f9a1baf44d1364b438340c78a")
     args = parser.parse_args()
 
@@ -488,6 +496,17 @@ def main() -> int:
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     output_data_dir = Path(args.output_data_dir)
+    if not args.data_commit_sha:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(output_data_dir), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            args.data_commit_sha = proc.stdout.strip() if proc.returncode == 0 and len(proc.stdout.strip()) == 40 else ("0" * 40)
+        except Exception:
+            args.data_commit_sha = "0" * 40
     output_packages_dir = Path(args.output_packages_dir) if args.output_packages_dir else None
     canonical_dir = output_data_dir / "canonical_tasks"
 
@@ -496,8 +515,31 @@ def main() -> int:
         total_canonical = build_canonical_task_pool(kb_root, canonical_dir, verifier_src, catalog)
         print(f"[prepare_harbor_tasks] Built {total_canonical} canonical Harbor tasks in {canonical_dir}")
     else:
-        total_canonical = sum(1 for p in canonical_dir.iterdir() if p.is_dir()) if canonical_dir.is_dir() else 0
-        print(f"[prepare_harbor_tasks] Reusing {total_canonical} vendored canonical Harbor tasks in {canonical_dir}")
+        total_canonical = 0
+        if canonical_dir.is_dir():
+            for lvl, probs in sorted(catalog.items()):
+                for p in probs:
+                    t_dir = canonical_dir / p.task_slug
+                    tests_dir = t_dir / "tests"
+                    env_dir = t_dir / "environment"
+                    if not t_dir.is_dir():
+                        continue
+                    tests_dir.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(verifier_src, tests_dir / "verify_kernel.py")
+                    (tests_dir / "verify_kernel.py").chmod(0o755)
+                    test_sh = tests_dir / "test.sh"
+                    test_sh.write_text(render_test_sh(lvl), encoding="utf-8")
+                    test_sh.chmod(0o755)
+                    if env_dir.is_dir():
+                        (env_dir / "Dockerfile").write_text(
+                            "FROM kernelbench-harbor:cuda12.4-a100\n"
+                            f"ENV KB_LEVEL={lvl}\n"
+                            "WORKDIR /workspace\n"
+                            "COPY model.py /workspace/model.py\n",
+                            encoding="utf-8",
+                        )
+                    total_canonical += 1
+        print(f"[prepare_harbor_tasks] Synced & reused {total_canonical} vendored canonical Harbor tasks in {canonical_dir}")
 
     splits_dir = Path(args.splits_dir)
     splits_dir.mkdir(parents=True, exist_ok=True)

@@ -62,6 +62,9 @@ All 250 canonical tasks and 18 benchmark directories are committed and ready to 
 # Verify all 250 canonical tasks, 18 benchmark directories, and 7 split manifests
 uv run prepare.py
 
+# Export RFC-0001 packages/ for Prism-Shadow/penguin-harness-benchmark
+uv run prepare.py --output-packages-dir ../penguin-harness-benchmark/packages
+
 # Re-materialize level{1,2,3}-{train,test} using Official 35 Representative as Train and remaining 215 as Test
 uv run prepare.py --split-mode rep35_train_rest_test
 
@@ -100,7 +103,7 @@ Set `ADAPTER_DIR` to the absolute path of the [shared PenguinHarness adapter](ht
 
 ```bash
 export ADAPTER_DIR=/absolute/path/to/penguin-harness-benchmark/agents
-export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
 
 # Run one task on GPU 0 (default single-GPU serialization, -n 1)
 uvx --from harbor==0.23.0 harbor run \
@@ -113,6 +116,11 @@ uvx --from harbor==0.23.0 harbor run \
   --extra-docker-compose docker/gpu-compose.yaml \
   --agent-setup-timeout-multiplier 2.5 -k 1 -n 1 \
   --job-name kb-l1-001 -o jobs -y
+
+# Or run a whole benchmark package via its job.yaml (already includes docker/gpu-compose.yaml)
+uvx --from harbor==0.23.0 harbor run \
+  -c penguinharness-benchmark-kernelbench-level1-rep/job.yaml \
+  --job-name kernelbench-level1-rep-attempt-1 -y
 ```
 
 ### Cross-Harness Evaluation
@@ -127,12 +135,21 @@ Pass `--ak agent_state_tar=<path/to/frozen_state.tar.gz>` (or Harbor's native `-
 
 ### Running Official RSI Evolution (`skillopt`, `skilladam`, `rrsi`) & Multi-GPU Modes
 
+`rsi_bridge/run_rsi_kernelbench.py` supports explicit tasks, split modes (`--split-mode`), direct Prism-Shadow benchmark IDs (`--train-benchmark` / `--test-benchmark`), multi-attempt evaluation (`--test-attempts 3`), and exports both `experiment_report.json` and RFC-0002 bundles (`meta_info.yaml`, `train-<n>/`, `test/` under `<output-dir>/rfc0002/`):
+
 ```bash
 # Single-GPU serial (default --gpus 0) on explicit tasks
 uv run rsi_bridge/run_rsi_kernelbench.py \
   --method skillopt --harness penguin --model penguin-go/deepseek-flash \
   --level 1 --train-tasks level1-019-relu --test-tasks level1-026-gelu \
   --rounds 1 --output-dir jobs/rsi_skillopt_l1
+
+# Direct Prism-Shadow benchmark IDs with 3-attempt held-out evaluation (RFC-0002)
+uv run rsi_bridge/run_rsi_kernelbench.py \
+  --method skillopt --harness penguin --model penguin-go/deepseek-flash \
+  --train-benchmark penguinharness-benchmark-kernelbench-level1-rep-train \
+  --test-benchmark penguinharness-benchmark-kernelbench-level1-rep-test \
+  --rounds 2 --test-attempts 3 --output-dir jobs/rsi_skillopt_l1_rep_rfc0002
 
 # Official 35 Representative as Train -> Remaining 215 as Held-Out Test (rep35_train_rest_test)
 # Level 1: 18 train / 82 test | Level 2: 8 train / 92 test | Level 3: 9 train / 41 test
@@ -163,11 +180,12 @@ All 5 target agent harnesses and all 3 official RSI algorithms (`skillopt`, `ski
 | Exp | RSI Method | Target Harness | Level & Task(s) | Regime | Train Score (`v0` $\rightarrow$ `v1`) | Speedup vs PyTorch Eager | Final / Held-Out Outcome |
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1** | `skillopt` | `dsh` (`dsh_agent:DSHAgent`) | L1 `level1-019-relu` $\rightarrow$ `level1-026-gelu` | `split_train_test` | `75.39` $\rightarrow$ **`100.00`** | `1.0215x` $\rightarrow$ `191.16x` | Held-Out Test `75.35` $\rightarrow$ **`75.39`** (`+0.04`, `v1` Accepted) |
-| **2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | L2 `level2-040-matmul-scaling-residualadd` | `split_train_test` | `0.00` $\rightarrow$ **`77.15`** (`+77.15`) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | **`77.15`** (`v1` Accepted; `EIT.json` issues resolved) |
+| **2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | L2 `level2-040-matmul-scaling-residualadd` | `split_train_test` | `0.00` $\rightarrow$ **`77.15`** (`+77.15`) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | Train `v1` Accepted (`77.15`); Held-Out Test `100.00` $\rightarrow$ `0.00` (`level2-018` `nvcc` error) |
 | **3** | `rrsi` | `penguin` (`PenguinAgent` `0.2.20`) | L3 `level3-001-mlp` | `inplace_self_evolve` | `83.06` (`H_0`) vs `81.69` (`v1`) | **`1.5007x`** (`10.70 ms` $\rightarrow$ `7.13 ms`) | **`83.06`** (`v1` Rejected by Alg. 2 Floor; `H_0` Retained) |
 | **4** | `skillopt` | `codex` (`CodexAgent` `0.172.0`) | L1 `level1-023-softmax` | `inplace_self_evolve` | `88.90` (`v0`) vs `88.65` (`v1`) | **`1.9401x`** (`18.80 ms` $\rightarrow$ `9.69 ms`) | **`88.90`** (`v1` Rejected; `v0` Retained) |
 | **5** | `skilladam` | `claude-code` (`ClaudeCodeAgent` `2.1.332`) | L1 `level1-026-gelu` | `inplace_self_evolve` | `0.00` $\rightarrow$ **`75.25`** (`+75.25`) | `0.00x` $\rightarrow$ **`1.0139x`** (`9.50 ms` $\rightarrow$ `9.37 ms`) | **`75.25`** (`v1` Accepted; `EIT.json` fixed missing candidate & `m.def`) |
 | **6** | `rrsi` | `pi` (`PiAgent` `0.74.2`) | L1 `level1-040-layernorm` | `inplace_self_evolve` | `100.00` (`H_0`) vs `100.00` (`v1`) | **`16.3462x`** (`10.20 ms` $\rightarrow$ `0.624 ms`) | **`100.00`** (`v1` Cost-Rejected by Alg. 2 $\Delta C = +2.76$; `H_0` Retained) |
+| **7** | `skillopt` | `penguin` (`PenguinAgent` `0.2.20`) | L1 `level1-021-sigmoid`, `level1-022-tanh` $\rightarrow$ `level1-025-swish` (`r=2`) | `split_train_test` | `74.81` (`v0`) $\rightarrow$ **`75.40`** (`v1`, Accepted) $\rightarrow$ `75.36`/`75.03` (`v2`/`v2_slow`) | `0.9896x` $\rightarrow$ **`1.0220x`** (`v1`) | Train `v1` Frozen (`+0.59`); Held-Out Test `94.64` $\rightarrow$ `0.00` (`pass` static check) |
 
 ---
 

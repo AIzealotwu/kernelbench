@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **GPU Hardware** | `1 × NVIDIA A100-SXM4-40GB` (`sm_80`, 40 GB HBM2e, 108 SMs) |
 | **Host NVIDIA Driver / CUDA** | Driver `550.163.01` (`nvidia` + `nvidia_uvm` active) · CUDA `12.4` |
-| **Container Runtime Image** | `kernelbench-harbor:cu124-sm80` (`PyTorch 2.9.1+cu128`, `Triton 3.5.1`, `nvcc 12.4`, `ninja`) |
+| **Container Runtime Image** | `kernelbench-harbor:cuda12.4-a100` (`PyTorch 2.9.1+cu128`, `Triton 3.5.1`, `nvcc 12.4`, `ninja`) |
 | **Evaluation Harness Runner** | `Harbor 0.23.0` (`uvx --from harbor==0.23.0 harbor run`) |
 | **Target Agent Harnesses (All 5 Verified Live on A100)** | `penguin` (`penguin_agent:PenguinAgent`, Penguin CLI `0.2.20`) · `dsh` (`dsh_agent:DSHAgent`) · `codex` (`codex_agent:CodexAgent`, Codex CLI `0.172.0`) · `claude-code` (`claude_code_agent:ClaudeCodeAgent`, Claude Code CLI `2.1.332`) · `pi` (`pi_agent:PiAgent`, Pi CLI `0.74.2`) |
 | **Model (`<provider>/<model_id>`)** | `penguin-go/deepseek-flash` |
@@ -40,11 +40,12 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
 | Experiment | Official RSI Method | Target Harness | Level & Regime | Train Score (`v0` $\rightarrow$ `v1`) | Train Speedup (`v0` $\rightarrow$ `v1`) | Held-Out Test / Final Score | Optimizer LLM Tokens (`in` / `out`) |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | **Exp 1** | `skillopt` | `dsh` (`dsh_agent:DSHAgent`) | Level 1 (`split_train_test`) | `75.39` $\rightarrow$ **`100.00`** (Accepted) | `1.0215x` $\rightarrow$ `191.16x` | `75.35` $\rightarrow$ **`75.39`** (`+0.04`) | `3,021` / `2,428` |
-| **Exp 2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | Level 2 (`split_train_test`) | `0.00` $\rightarrow$ **`77.15`** (`+77.15`, Accepted) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | Train Evolved (`v1` Frozen) | `7,947` / `8,278` |
+| **Exp 2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | Level 2 (`split_train_test`) | `0.00` $\rightarrow$ **`77.15`** (`+77.15`, Accepted) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | `100.00` $\rightarrow$ `0.00` (`level2-018` `v1` `nvcc` compile error; Train `v1` Frozen) | `7,947` / `8,278` |
 | **Exp 3** | `rrsi` | `penguin` (`PenguinAgent` `0.2.20`) | Level 3 (`inplace_self_evolve`) | `83.06` (`H_0`) vs `81.69` (`v1`, Rejected by Alg. 2) | **`1.5007x`** (`10.70 ms` $\rightarrow$ `7.13 ms`) | **`83.06`** (`H_0` Retained) | `7,051` / `5,545` |
 | **Exp 4** | `skillopt` | `codex` (`CodexAgent` `0.172.0`) | Level 1 (`inplace_self_evolve`) | `88.90` (`v0`) vs `88.65` (`v1`, Rejected) | **`1.9401x`** (`18.80 ms` $\rightarrow$ `9.69 ms`) | **`88.90`** (`v0` Retained) | `2,802` / `3,007` |
 | **Exp 5** | `skilladam` | `claude-code` (`ClaudeCodeAgent` `2.1.332`) | Level 1 (`inplace_self_evolve`) | `0.00` $\rightarrow$ **`75.25`** (`+75.25`, Accepted) | `0.00x` $\rightarrow$ **`1.0139x`** (`9.50 ms` $\rightarrow$ `9.37 ms`) | **`75.25`** (`v1` Accepted) | `12,789` / `17,357` |
 | **Exp 6** | `rrsi` | `pi` (`PiAgent` `0.74.2`) | Level 1 (`inplace_self_evolve`) | `100.00` (`H_0`) vs `100.00` (`v1`, Cost-Rejected by Alg. 2) | **`16.3462x`** (`10.20 ms` $\rightarrow$ `0.624 ms`) | **`100.00`** (`H_0` Retained) | `11,325` / `32,920` |
+| **Exp 7** | `skillopt` | `penguin` (`PenguinAgent` `0.2.20`) | Level 1 (`split_train_test`, `r=2`, 2 Train / 1 Test) | `74.81` (`v0`) $\rightarrow$ **`75.40`** (`v1`, Accepted) $\rightarrow$ `75.36` (`v2`) / `75.03` (`v2_slow`) | `0.9896x` $\rightarrow$ **`1.0220x`** (`v1`) | `94.64` $\rightarrow$ `0.00` (`level1-025-swish` `v1` static `pass` check; Train `v1` Frozen) | `23,938` / `5,607` |
 
 ---
 
@@ -107,6 +108,9 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
      - It authored an inline CUDA C++ WMMA Tensor-Core fused GEMM + scaling + residual-add kernel (`nvcuda::wmma`, `sm_80`), passed all 5 held-out seeds (`max_abs_diff = 0.00075`), reduced latency from **`30.20 ms` (PyTorch Eager cuBLAS) to `26.90 ms` (`1.1227x` speedup)**, and achieved **`reward=0.771475` (`score_100=77.15`, `+77.15` gain over Stage 0)**!
   4. **Evolving Issue Tracker (`iterations/001/EIT.json`)**:
      - Both tracked issues (`issue-1`: repeated Triton `rc -11` config sweeps without toolchain switch; `issue-2`: lack of actionable CUDA C++ `load_inline` GEMM epilogue skeleton) were verified and marked `"status": "resolved"` in `EIT.json`.
+  5. **Held-Out Test Evaluation (`level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp`)**:
+     - **Baseline (No-Skill)**: `ref_eager_ms=8.29 ms`, `kernel_ms=0.0448 ms` (`185.0446x` speedup), `reward=1.0` (`score_100=100.00`).
+     - **Final (`v1` Frozen Skill)**: Regressed to `score_100=0.00` because the `load_inline` CUDA C++ extension (`kb_l2_018_fold_gemv_v1`) failed `nvcc` compilation (`cuda.cu(129)`), illustrating why single-task Level 2 Skill generalization requires multi-task training and why held-out test reporting must include regressions verbatim.
 
 ---
 
@@ -224,3 +228,36 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
   3. **Step 1 (`v1` Screened Candidate Evaluation & Algorithm 2 Token-Cost Regularization)**:
      - Candidate `v1` also achieved **`reward=1.0` (`score_100=100.00`, `15.6832x` speedup, `10.10 ms` $\rightarrow$ `0.644 ms`, `fast_2=1`)**, but required `9` LLM calls and `177,981` input tokens (`+276%` token cost, $\Delta C = +2.7605$).
      - **RRSI Algorithm 2 Selection**: Because $\Delta S = 0.0$ lies inside the noise band while token cost increased ($\Delta C = +2.7605 > 0 \Rightarrow \texttt{cost\_ok=false}$), Algorithm 2 rejected `v1` (`failed_shaped_inside_noise_band(val=-40.9079 > 0, nu=1)`) and retained the `3.9×` more token-efficient `H_0` (`45,312` input tokens, `16.3462x` speedup, `score_100=100.00`) as `frozen_agent_state.tar.gz`.
+
+---
+
+### 3.7 Experiment 7: `SkillOpt` × `PenguinHarness` (`0.2.20`) · Level 1 Multi-Task & Multi-Round (`rounds=2`)
+
+- **Command**:
+  ```bash
+  python3 rsi_bridge/run_rsi_kernelbench.py \
+    --method skillopt \
+    --harness penguin \
+    --model penguin-go/deepseek-flash \
+    --level 1 \
+    --train-tasks level1-021-sigmoid level1-022-tanh \
+    --test-tasks level1-025-swish \
+    --rounds 2 \
+    --max-turns 14 \
+    --gpus 0 \
+    --output-dir jobs/exp7_skillopt_l1_penguin_r2
+  ```
+- **Step-by-Step Telemetry**:
+  1. **Step 0 (`v0` Baseline Skill on 2 Train Tasks)**:
+     - `level1-021-sigmoid`: `0.9835x` speedup (`9.52 ms` $\rightarrow$ `9.68 ms`), `reward=0.747012` (`74.70`).
+     - `level1-022-tanh`: `0.9958x` speedup (`9.51 ms` $\rightarrow$ `9.55 ms`), `reward=0.749242` (`74.92`).
+     - Train Mean: **`74.81`** (`0.9896x` geometric mean speedup).
+  2. **Step 1 (`v1` Fast Update, $L_1 = 3$)**:
+     - Both Train tasks improved (`level1-021-sigmoid`: `75.41` / `1.0226x`; `level1-022-tanh`: `75.39` / `1.0215x`), raising Train Mean to **`75.40`** (`1.0220x` geo speedup, `fast_1_rate=1.0`, **Accepted**).
+  3. **Step 2 (`v2` Fast Update, $L_2 = 2$ & `v2_slow` Epoch-Boundary Slow/Meta Consolidation)**:
+     - `v2` scored `75.36` (`1.0198x`, Rejected vs `v1` `75.40`).
+     - `v2_slow` ran its dedicated Train selection gate (`measurement_role="slow_comparison"`), scoring `75.03` (`1.0012x`, Rejected vs `v1`).
+     - Frozen Skill retained: **`v1`**.
+  4. **Held-Out Test Evaluation (`level1-025-swish`)**:
+     - **Baseline (`v0`)**: `ref_eager_ms=23.5 ms` $\rightarrow$ `kernel_ms=9.60 ms` (**`2.4479x` speedup**), `reward=0.946429` (**`94.64`**).
+     - **Final (`v1`)**: `score_100=0.00` because `/workspace/model_new.py` triggered the verifier's static inheritance check (`Contains 'pass' statement (inheritance bypass)`), highlighting why `kb-eval` and `/tests/verify_kernel.py` static checks must share identical rules.

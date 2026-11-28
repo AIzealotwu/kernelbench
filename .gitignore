@@ -5,7 +5,10 @@ API/KEY.yaml
 .vault.toml
 .project_config.toml
 
-# Python & OS caches
+# Runtime artifacts & caches
+jobs/
+bundles/
+.cache/
 __pycache__/
 *.py[cod]
 .DS_Store

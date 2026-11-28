@@ -153,7 +153,7 @@ def main() -> int:
             "role": "system",
             "content": (
                 f"You are DeepSeek Harness (DSH), an expert GPU kernel optimization agent running on an "
-                f"NVIDIA A100-SXM4-40GB GPU with a strict budget of {max_turns} tool-use turns. "
+                f"active NVIDIA GPU with a strict budget of {max_turns} tool-use turns. "
                 f"Write a working `/workspace/model_new.py` (`class ModelNew(nn.Module)`) early (within the first 3 turns), "
                 f"verify it immediately with `kb-eval compile`, `kb-eval check`, and `kb-eval bench`, and refine `/workspace/model_new.py` "
                 f"in place so `/workspace/model_new.py` is always valid. Stop once `kb-eval check` passes and `kb-eval bench` shows strong speedup."
@@ -165,16 +165,36 @@ def main() -> int:
     with trace_file.open("w", encoding="utf-8") as tf:
         for turn in range(1, max_turns + 1):
             metrics["turns"] = turn
-            resp = client.chat.completions.create(
-                model=model_id,
-                messages=messages,
-                tools=TOOLS,
-                tool_choice="auto",
-            )
+            resp = None
+            last_exc = None
+            for attempt in range(1, 4):
+                try:
+                    resp = client.chat.completions.create(
+                        model=model_id,
+                        messages=messages,
+                        tools=TOOLS,
+                        tool_choice="auto",
+                    )
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    if attempt < 3:
+                        time.sleep(min(2 ** attempt, 8))
+            if resp is None:
+                raise RuntimeError(f"DSH chat completion failed after 3 attempts: {last_exc}")
             usage = getattr(resp, "usage", None)
             if usage:
                 metrics["n_input_tokens"] += getattr(usage, "prompt_tokens", 0) or 0
                 metrics["n_output_tokens"] += getattr(usage, "completion_tokens", 0) or 0
+                details = getattr(usage, "prompt_tokens_details", None)
+                cached = 0
+                if isinstance(details, dict):
+                    cached = int(details.get("cached_tokens") or 0)
+                elif details is not None:
+                    cached = int(getattr(details, "cached_tokens", 0) or 0)
+                if not cached:
+                    cached = int(getattr(usage, "prompt_cache_hit_tokens", 0) or 0)
+                metrics["n_cache_tokens"] += cached
 
             msg = resp.choices[0].message
             assistant_entry = {"role": "assistant", "content": msg.content or ""}
@@ -267,18 +287,41 @@ class DSHAgent(RSIStateMixin, BaseInstalledAgent):
             raise ValueError("Model name must be <provider>/<model_id>")
         sync_api_yaml_env(self.model_name)
         provider, model_id = self.model_name.split("/", 1)
-        api_key = (
-            os.environ.get("PENGUIN_GO_API_KEY")
-            or os.environ.get("MMSP_API_KEY")
-            or os.environ.get("DEEPSEEK_API_KEY")
-            or os.environ.get("OPENAI_API_KEY")
-            or ""
-        )
-        base_url = (
-            os.environ.get("DEEPSEEK_BASE_URL")
-            or os.environ.get("OPENAI_BASE_URL")
-            or ""
-        )
+        prov_env = provider.upper().replace("-", "_")
+        if provider == "penguin-go":
+            api_key = (
+                os.environ.get("PENGUIN_GO_API_KEY")
+                or os.environ.get("MMSP_API_KEY")
+                or os.environ.get("OPENAI_API_KEY")
+                or ""
+            )
+            base_url = (
+                os.environ.get("PENGUIN_GO_BASE_URL")
+                or os.environ.get("OPENAI_BASE_URL")
+                or ""
+            )
+        elif provider == "deepseek":
+            api_key = (
+                os.environ.get("DEEPSEEK_API_KEY")
+                or os.environ.get("OPENAI_API_KEY")
+                or ""
+            )
+            base_url = (
+                os.environ.get("DEEPSEEK_BASE_URL")
+                or os.environ.get("OPENAI_BASE_URL")
+                or ""
+            )
+        else:
+            api_key = (
+                os.environ.get(f"{prov_env}_API_KEY")
+                or os.environ.get("OPENAI_API_KEY")
+                or ""
+            )
+            base_url = (
+                os.environ.get(f"{prov_env}_BASE_URL")
+                or os.environ.get("OPENAI_BASE_URL")
+                or ""
+            )
 
         # Check API/KEY.yaml if present on host
         if not api_key:

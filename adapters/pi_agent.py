@@ -15,6 +15,10 @@ from state_mixin import RSIStateMixin
 
 
 class RSIPiOptions(PiOptions):
+    max_turns: int | None = Field(
+        default=None,
+        description="Optional turn-budget guidance for Pi (not passed as a CLI flag).",
+    )
     agent_state_tar: str | None = Field(
         default=None,
         description="Host path to an evolved Agent State .tar.gz (AGENTS.md + skills/*/SKILL.md).",
@@ -62,11 +66,11 @@ class PiAgent(RSIStateMixin, Pi):
         context: AgentContext,
     ) -> None:
         augmented = await self.inject_rsi_state(instruction, environment)
-        augmented += (
-            "\n\n[Execution Budget Reminder] Complete the task in at most 8 tool calls: "
-            "inspect the reference model, write a fused CUDA extension to /workspace/model_new.py, "
-            "run `kb-eval compile && kb-eval check && kb-eval bench`, and stop immediately once verified."
-        )
+        if getattr(self.options, "max_turns", None):
+            augmented += (
+                f"\n\n[Turn Budget] Complete the task within {int(self.options.max_turns)} "
+                "tool-use turns and stop once verified."
+            )
         if self.model_name and "/" in self.model_name:
             provider = self.model_name.split("/", 1)[0]
             env_prefix = re.sub(r"[^A-Za-z0-9]", "_", provider).upper()
@@ -75,7 +79,13 @@ class PiAgent(RSIStateMixin, Pi):
             if not os.environ.get(f"{env_prefix}_BASE_URL") and os.environ.get("OPENAI_BASE_URL"):
                 os.environ[f"{env_prefix}_BASE_URL"] = os.environ["OPENAI_BASE_URL"]
         if not getattr(self.options, "model_api", None):
-            self.options.model_api = "openai-completions"
+            access = self.model_connection
+            if access.configured_base_url is not None:
+                provider_name = (access.provider or "").lower()
+                if provider_name == "anthropic" or "anthropic" in access.configured_base_url.lower():
+                    self.options.model_api = "anthropic-messages"
+                else:
+                    self.options.model_api = "openai-completions"
         await super().run(augmented, environment, context)
 
     @override

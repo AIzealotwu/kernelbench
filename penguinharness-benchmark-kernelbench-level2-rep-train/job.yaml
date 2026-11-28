@@ -1,8 +1,14 @@
-# Harbor job config: penguinharness-benchmark-kernelbench-level2-rep-train (NVIDIA GPU: A100 / H100)
-# Single-GPU deterministic timing requires n_concurrent_trials: 1
+# Harbor job config: penguinharness-benchmark-kernelbench-level2-rep-train (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
+# Run from the repository root with the model configured in PenguinHarness (see README.md):
+#   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+#   uvx --from harbor==0.23.0 harbor run -c penguinharness-benchmark-kernelbench-level2-rep-train/job.yaml --job-name penguinharness-benchmark-kernelbench-level2-rep-train-attempt-1 -y
+# Single-GPU deterministic timing requires n_concurrent_trials: 1.
 jobs_dir: jobs
 n_attempts: 1
 n_concurrent_trials: 1
+environment:
+  extra_docker_compose:
+    - docker/gpu-compose.yaml
 agents:
   - import_path: penguin_agent:PenguinAgent
     model_name: penguin-go/deepseek-flash

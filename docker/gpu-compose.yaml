@@ -10,7 +10,6 @@ services:
     environment:
       - NVIDIA_VISIBLE_DEVICES=${KB_GPU_ID:-0}
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-      - TORCH_CUDA_ARCH_LIST=8.0
       - TORCH_USE_CUDA_DSA=1
       - MAX_JOBS=8
     devices:

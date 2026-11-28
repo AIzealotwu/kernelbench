@@ -53,7 +53,11 @@ def main() -> int:
     data_dir = Path(args.output_data_dir).resolve()
     canonical_dir = data_dir / "canonical_tasks"
 
-    if args.split_mode is not None or (args.kernelbench_repo and (Path(args.kernelbench_repo) / "KernelBench").is_dir()):
+    if (
+        args.split_mode is not None
+        or args.output_packages_dir is not None
+        or (args.kernelbench_repo and (Path(args.kernelbench_repo) / "KernelBench").is_dir())
+    ):
         import prepare_harbor_tasks  # type: ignore
 
         kb_repo = args.kernelbench_repo or str(data_dir)

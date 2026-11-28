@@ -297,13 +297,15 @@ def main() -> int:
                     torch.cuda.synchronize(device=device)
                     del inp_ref, model_ref
 
-                    # Poison PyTorch caching allocator so uninitialized memory never equals out_ref
+                    set_seed(seed + 500)
+                    inp_new = generate_on_device(get_inputs, device, dtype)
+
+                    # Poison PyTorch caching allocator AFTER input generation so uninitialized
+                    # or partially-written output buffers never inherit input/reference values
                     if isinstance(out_ref, torch.Tensor):
                         poison = torch.full_like(out_ref, fill_value=-12345.0)
                         del poison
 
-                    set_seed(seed + 500)
-                    inp_new = generate_on_device(get_inputs, device, dtype)
                     out_new = model_new(*inp_new)
                     torch.cuda.synchronize(device=device)
                     del inp_new, model_new

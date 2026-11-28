@@ -37,7 +37,7 @@ from kernelbench.eval import (
     load_original_model_and_inputs,
     set_seed,
 )
-from kernelbench.kernel_static_checker import validate_kernel_static
+from kernelbench.kernel_static_checker import STRICT_CHECKS, validate_kernel_static
 from kernelbench.timing import clear_l2_cache, get_timing_stats
 
 LOCK_FILE = "/tmp/kernelbench_gpu.lock"
@@ -212,6 +212,13 @@ def cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _forbidden_static_checks(level: int) -> list[str]:
+    forbidden = list(STRICT_CHECKS) + ["precision_downgrade"]
+    if level in (1, 2):
+        forbidden.extend(["pytorch_wrap", "torch_computation_ops"])
+    return forbidden
+
+
 def cmd_compile(args: argparse.Namespace) -> int:
     src_path = Path(args.kernel)
     if not src_path.exists():
@@ -223,6 +230,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
         kernel_src,
         backend=backend,
         precision=args.precision,
+        forbidden=_forbidden_static_checks(args.level),
     )
     t0 = time.perf_counter()
     tmp_file = None
@@ -281,6 +289,7 @@ def run_check_or_bench(args: argparse.Namespace, measure_perf: bool) -> int:
         kernel_src,
         backend=backend,
         precision=args.precision,
+        forbidden=_forbidden_static_checks(args.level),
     )
 
     device = torch.device("cuda:0")
@@ -494,6 +503,7 @@ def main() -> int:
         p.add_argument("--ref", default="/workspace/model.py", help="Path to reference model.py")
         p.add_argument("--backend", default="auto", choices=["auto", "cuda", "triton", "cute", "tilelang", "thunderkittens"])
         p.add_argument("--precision", default="fp32", choices=["fp32", "fp16", "bf16"])
+        p.add_argument("--level", type=int, default=int(os.environ.get("KB_LEVEL", "0") or 0))
         p.add_argument("--build-dir", default="/root/.cache/torch_extensions/dev_build")
 
     args = parser.parse_args()

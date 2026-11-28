@@ -3,13 +3,19 @@
 
 from __future__ import annotations
 
+import json
 import sys
+import tarfile
+import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "rsi_bridge"))
+sys.path.insert(0, str(REPO_ROOT / "harbor_kit"))
+sys.path.insert(0, str(REPO_ROOT / "adapters"))
 
 from official_rsi_engines import (
     SLOW_END_TAG,
@@ -25,6 +31,7 @@ from official_rsi_engines import (
     run_skilladam_initialize,
     run_skilladam_propose,
     run_skilladam_update_eit,
+    run_skillopt_slow_update,
     run_skillopt_step,
     skilladam_variance_and_budget,
     skillopt_cosine_budget,
@@ -179,6 +186,380 @@ class TestOfficialRSIMethods(unittest.TestCase):
             self.assertNotIn(forbidden_patch_dict, content, f"Mock patch dict in {rel_file}")
             self.assertNotIn(forbidden_offline, content, f"Offline mock branch in {rel_file}")
             self.assertNotIn(forbidden_mock_agent, content, f"Mock agent in {rel_file}")
+
+    def test_state_mixin_extracts_yaml_and_excludes_vault(self) -> None:
+        if "harbor" not in sys.modules:
+            harbor_mod = types.ModuleType("harbor")
+            harbor_env = types.ModuleType("harbor.environments")
+            harbor_env_base = types.ModuleType("harbor.environments.base")
+            harbor_env_base.BaseEnvironment = object
+            harbor_models = types.ModuleType("harbor.models")
+            harbor_models_agent = types.ModuleType("harbor.models.agent")
+            harbor_models_ctx = types.ModuleType("harbor.models.agent.context")
+            harbor_models_ctx.AgentContext = object
+            sys.modules["harbor"] = harbor_mod
+            sys.modules["harbor.environments"] = harbor_env
+            sys.modules["harbor.environments.base"] = harbor_env_base
+            sys.modules["harbor.models"] = harbor_models
+            sys.modules["harbor.models.agent"] = harbor_models_agent
+            sys.modules["harbor.models.agent.context"] = harbor_models_ctx
+
+        from state_mixin import extract_state_markdown_bundle
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            files = build_rrsi_h0_files()
+            files[".vault.toml"] = "SECRET_KEY = 'do-not-extract'\n"
+            tar_path = package_multi_file_state_tar(files, tmp_path / "rrsi_h0.tar.gz")
+            combined, files_map = extract_state_markdown_bundle(agent_state_tar=str(tar_path))
+            self.assertIn("skills/rrsi-harness/config.yaml", files_map)
+            self.assertIn("skills/rrsi-harness/tools/tools.yaml", files_map)
+            self.assertIn("skills/rrsi-harness/state/notes.yaml", files_map)
+            self.assertNotIn(".vault.toml", files_map)
+            self.assertNotIn("do-not-extract", combined)
+            self.assertIn("max_steps: 40", combined)
+
+    def test_skillopt_add_replace_delete_and_slow_update(self) -> None:
+        base_skill = (
+            "---\nname: kb\nversion: 1\n---\n\n# Base\n\n"
+            "## SkillOpt Fast-Update Rules (Step 1, L_t=4)\n\n"
+            "### Rule A\nOld rule A.\n\n"
+            "### Rule B\nObsolete rule B.\n\n"
+            f"{SLOW_START_TAG}\n## Consolidated Slow-Update Guidance\n- Keep params.\n{SLOW_END_TAG}\n"
+        )
+        fake_llm = MagicMock()
+        fake_llm.complete_json.side_effect = [
+            {
+                "failure_reflection": "f",
+                "success_reflection": "s",
+                "ranked_edits": [
+                    {"op": "delete", "title": "Rule B", "rule_markdown": "", "rationale": "obsolete"},
+                    {"op": "replace", "title": "Rule A", "rule_markdown": "New rule A.", "rationale": "better"},
+                    {"op": "add", "title": "Rule C", "rule_markdown": "Added rule C.", "rationale": "new"},
+                ],
+                "updated_meta_guidance": "updated meta",
+            },
+            {
+                "slow_guidance_markdown": "- Always run kb-eval check before bench.",
+                "meta_guidance": "slow meta",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cand_md, meta_info, meta_g = run_skillopt_step(
+                step_idx=1,
+                total_steps=2,
+                current_skill_md=base_skill,
+                rollout_evidences=[{"task_slug": "t1", "correctness": True, "speedup_eager": 1.2}],
+                rejected_buffer=[],
+                meta_guidance="init meta",
+                previous_epoch_skill_md=None,
+                llm=fake_llm,
+                out_dir=tmp_path,
+                all_task_slugs=["level1-019-relu"],
+                allow_slow_update=False,
+            )
+            self.assertNotIn("Obsolete rule B.", cand_md)
+            self.assertIn("New rule A.", cand_md)
+            self.assertIn("Added rule C.", cand_md)
+            self.assertIn("- Keep params.", cand_md)
+            self.assertEqual(meta_info["n_deletions_applied"], 1)
+            self.assertFalse(meta_info["slow_meta_consolidated"])
+
+            slow_md, slow_info, slow_meta_g = run_skillopt_slow_update(
+                step_idx=2,
+                previous_epoch_skill_md=base_skill,
+                current_skill_md=cand_md,
+                previous_epoch_evidences=[],
+                current_epoch_evidences=[],
+                meta_guidance=meta_g,
+                llm=fake_llm,
+                out_dir=tmp_path,
+                all_task_slugs=["level1-019-relu"],
+            )
+            self.assertTrue(slow_info["slow_meta_consolidated"])
+            self.assertTrue(slow_info["slow_changed"])
+            self.assertIn("Always run kb-eval check before bench.", slow_md)
+            self.assertEqual(slow_meta_g, "slow meta")
+
+    def test_skilladam_propose_empty_and_budget_guards(self) -> None:
+        current_skill = "---\nname: kb\nversion: 1\n---\n\n# Skill\n\nSection 1.\n"
+        fake_llm = MagicMock()
+        fake_llm.complete_json.side_effect = [
+            {"rationale": "empty", "targeted_issues": [], "revised_skill_body_markdown": ""},
+            {"rationale": "fixed", "targeted_issues": ["i1"], "revised_skill_body_markdown": "# Skill\n\nSection 1 updated.\n"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cand_md, info = run_skilladam_propose(
+                iteration=1,
+                current_skill_md=current_skill,
+                rollout_evidences=[],
+                eit_issues=[],
+                edit_budget=2,
+                llm=fake_llm,
+                out_dir=Path(tmp),
+                all_task_slugs=[],
+            )
+            self.assertFalse(info["is_null_or_empty"])
+            self.assertFalse(info["budget_exceeded"])
+            self.assertEqual(info["hunk_count"], 1)
+            self.assertIn("Section 1 updated.", cand_md)
+
+    def test_rrsi_enforces_budget_and_exploration_slot(self) -> None:
+        h0_files = build_rrsi_h0_files()
+        # Simulate sigma_t == 1 (stall: s_history[-1] - s_history[-2] <= delta) with untried components
+        history_rows = [{"t": 0, "component": "prompt", "outcome": "accepted", "delta_S": 0.0}]
+        fake_llm = MagicMock()
+        fake_llm.complete_json.side_effect = [
+            # 1. Analyst F_t
+            {"failure_modes": ["f1"], "capability_gaps": ["g1"], "success_habits": ["h1"], "digests": []},
+            # 2. Proposer attempt 0: declares "memory" but only edits SKILL.md prose (normalizes to "prompt" -> rejected!)
+            {
+                "action": "done",
+                "summary": "Fake memory tag",
+                "edits": [{"id": "C1", "component": "memory", "hypothesis": "h"}],
+                "updated_files": {
+                    "skills/rrsi-harness/SKILL.md": h0_files["skills/rrsi-harness/SKILL.md"] + "\nExtra prose line.\n"
+                },
+            },
+            # 3. Proposer attempt 1 (repair): edits state/notes.yaml so normalized component is "memory"
+            {
+                "action": "done",
+                "summary": "Real state/notes.yaml memory edit",
+                "edits": [{"id": "C1", "component": "memory", "hypothesis": "track compiler errors"}],
+                "updated_files": {
+                    "skills/rrsi-harness/SKILL.md": h0_files["skills/rrsi-harness/SKILL.md"] + "\nRead `state/notes.yaml` before retrying.\n",
+                    "skills/rrsi-harness/state/notes.yaml": "entries:\n  - note: check nvcc flags\n",
+                },
+            },
+            # 4. Critic accepts repaired candidate
+            {"verdict": "accept", "reasons": ["clean"], "risk_notes": []},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cand_files, info = run_rrsi_round_propose_and_screen(
+                round_t=1,
+                total_rounds=2,
+                incumbent_files=h0_files,
+                incumbent_evidences=[],
+                history_rows=history_rows,
+                attribution_rows=history_rows,
+                s_history=[0.5, 0.5],
+                delta=0.05,
+                llm=fake_llm,
+                out_dir=tmp_path,
+                all_task_slugs=["level1-019-relu"],
+                repair_rounds=2,
+            )
+            self.assertIsNotNone(cand_files)
+            self.assertEqual(info["outcome"], "screened")
+            self.assertEqual(info["edits"][0]["component"], "memory")
+            attempt0_critic = json.loads((tmp_path / "rrsi_records" / "r1" / "critic_attempt_0.json").read_text())
+            self.assertEqual(attempt0_critic["verdict"], "reject")
+            self.assertIn("Missing reserved exploration slot", attempt0_critic["reasons"][0])
+
+    def test_canonical_tasks_verifier_and_test_sh_synced(self) -> None:
+        from prepare_harbor_tasks import render_test_sh
+
+        expected_verifier = (REPO_ROOT / "harbor_kit" / "verify_kernel.py").read_text(encoding="utf-8")
+        expected_test_sh_by_level = {lvl: render_test_sh(lvl) for lvl in (1, 2, 3)}
+        task_dirs = sorted((REPO_ROOT / "canonical_tasks").iterdir())
+        self.assertEqual(len(task_dirs), 250)
+        for task_dir in task_dirs:
+            lvl = int(task_dir.name.split("-", 1)[0].replace("level", ""))
+            self.assertEqual(
+                (task_dir / "tests" / "verify_kernel.py").read_text(encoding="utf-8"),
+                expected_verifier,
+                f"verify_kernel.py drift in {task_dir.name}",
+            )
+            self.assertEqual(
+                (task_dir / "tests" / "test.sh").read_text(encoding="utf-8"),
+                expected_test_sh_by_level[lvl],
+                f"test.sh drift in {task_dir.name}",
+            )
+
+    def test_adapters_clean_prompts(self) -> None:
+        pi_src = (REPO_ROOT / "adapters" / "pi_agent.py").read_text(encoding="utf-8")
+        dsh_src = (REPO_ROOT / "adapters" / "dsh_agent.py").read_text(encoding="utf-8")
+        cc_src = (REPO_ROOT / "adapters" / "claude_code_agent.py").read_text(encoding="utf-8")
+        self.assertNotIn("at most 8 tool calls", pi_src)
+        self.assertNotIn("NVIDIA A100-SXM4-40GB GPU with a strict budget", dsh_src)
+        self.assertIn("error_max_turns", cc_src)
+
+    def test_prism_shadow_rfc0001_and_job_yaml_contracts(self) -> None:
+        import re
+        import subprocess
+        from prepare_harbor_tasks import render_job_yaml
+
+        # 1. docker/gpu-compose.yaml must not pin TORCH_CUDA_ARCH_LIST=8.0 (breaks H100/L40S)
+        gpu_compose = (REPO_ROOT / "docker" / "gpu-compose.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("TORCH_CUDA_ARCH_LIST=8.0", gpu_compose)
+
+        # 2. All 18 benchmark job.yaml files must configure GPU compose overlay
+        bench_dirs = sorted(REPO_ROOT.glob("penguinharness-benchmark-kernelbench-*"))
+        self.assertEqual(len(bench_dirs), 18)
+        for b_dir in bench_dirs:
+            job_text = (b_dir / "job.yaml").read_text(encoding="utf-8")
+            self.assertRegex(
+                job_text,
+                r"(?ms)^environment:\s*\n\s+extra_docker_compose:\s*\n\s+-\s+docker/gpu-compose\.yaml",
+                f"Missing GPU compose in {b_dir.name}/job.yaml",
+            )
+        self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"]))
+
+        # 3. Export RFC-0001 packages/ into a temp dir and verify structure matches PenguinHarness build-benchmarks.mjs
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg_out = Path(tmp) / "packages"
+            proc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "prepare.py"), "--output-packages-dir", str(pkg_out)],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            pkg_dirs = sorted(p for p in pkg_out.iterdir() if p.is_dir())
+            self.assertEqual(len(pkg_dirs), 18)
+            sample_pkg = pkg_out / "penguinharness-benchmark-kernelbench-level1-rep"
+            b_cfg_text = (sample_pkg / "benchmark_config.toml").read_text(encoding="utf-8")
+            m_bid = re.search(r'^id\s*=\s*"([^"]+)"', b_cfg_text, re.MULTILINE)
+            self.assertIsNotNone(m_bid)
+            self.assertEqual(m_bid.group(1), sample_pkg.name)
+            self.assertNotIn("_", m_bid.group(1))
+            cases = sorted(p for p in sample_pkg.iterdir() if p.is_dir() and p.name.startswith("CASE-"))
+            self.assertEqual(len(cases), 18)
+            t_cfg_text = (cases[0] / "task_config.toml").read_text(encoding="utf-8")
+            m_tid = re.search(r'^id\s*=\s*"([^"]+)"', t_cfg_text, re.MULTILINE)
+            self.assertIsNotNone(m_tid)
+            self.assertEqual(m_tid.group(1), cases[0].name)
+            self.assertTrue((cases[0] / "statement" / "README.md").is_file())
+            self.assertTrue((cases[0] / "rubric" / "README.md").is_file())
+            self.assertNotIn("0" * 40, (cases[0] / "statement" / "README.md").read_text(encoding="utf-8"))
+
+    def test_kb_eval_cli_static_checks_aligned_with_verifier(self) -> None:
+        if "numpy" not in sys.modules:
+            sys.modules["numpy"] = types.ModuleType("numpy")
+        if "torch" not in sys.modules:
+            sys.modules["torch"] = types.ModuleType("torch")
+        if "kernelbench" not in sys.modules:
+            kb_pkg = types.ModuleType("kernelbench")
+            kb_eval = types.ModuleType("kernelbench.eval")
+            for fn in ("get_tolerance_for_precision", "get_torch_dtype_from_string", "load_custom_model", "load_custom_model_with_tempfile", "load_original_model_and_inputs", "set_seed"):
+                setattr(kb_eval, fn, lambda *a, **kw: None)
+            kb_static = types.ModuleType("kernelbench.kernel_static_checker")
+            kb_static.STRICT_CHECKS = ["code_bypass", "timing_event_patch", "thread_injection", "lazy_eval"]
+            kb_static.validate_kernel_static = lambda *a, **kw: (True, [], [])
+            kb_timing = types.ModuleType("kernelbench.timing")
+            kb_timing.clear_l2_cache = lambda *a, **kw: None
+            kb_timing.get_timing_stats = lambda *a, **kw: {}
+            sys.modules["kernelbench"] = kb_pkg
+            sys.modules["kernelbench.eval"] = kb_eval
+            sys.modules["kernelbench.kernel_static_checker"] = kb_static
+            sys.modules["kernelbench.timing"] = kb_timing
+
+        from kb_eval_cli import _forbidden_static_checks
+
+        l1 = _forbidden_static_checks(1)
+        l3 = _forbidden_static_checks(3)
+        self.assertIn("precision_downgrade", l1)
+        self.assertIn("pytorch_wrap", l1)
+        self.assertIn("torch_computation_ops", l1)
+        self.assertIn("precision_downgrade", l3)
+        self.assertNotIn("pytorch_wrap", l3)
+
+    def test_rfc0002_export_and_benchmark_resolver(self) -> None:
+        try:
+            import yaml  # type: ignore
+
+            def load_doc(p: Path):
+                return yaml.safe_load(p.read_text(encoding="utf-8"))
+        except ImportError:
+            def load_doc(p: Path):
+                return json.loads(p.read_text(encoding="utf-8"))
+
+        from run_rsi_kernelbench import TrialMeasurement, export_rfc0002_bundle, resolve_benchmark_tasks
+
+        split_lbl, slugs, lvl = resolve_benchmark_tasks(
+            REPO_ROOT, "penguinharness-benchmark-kernelbench-level2-rep-train"
+        )
+        self.assertEqual(split_lbl, "level2-rep-train")
+        self.assertEqual(len(slugs), 4)
+        self.assertEqual(lvl, 2)
+
+        t1 = TrialMeasurement(
+            task_slug="level2-001-conv2d-relu-biasadd",
+            reward=0.75,
+            score_100=75.0,
+            compiled=True,
+            correctness=True,
+            fast_0=1,
+            fast_1=1,
+            fast_2=0,
+            speedup_eager=1.0,
+            ref_eager_ms=2.0,
+            kernel_ms=2.0,
+            n_input_tokens=1000,
+            n_output_tokens=200,
+            cost_usd=0.01,
+            wall_seconds=12.5,
+            trial_dir="/tmp/trial1",
+            n_cache_tokens=500,
+        )
+        t2 = TrialMeasurement(
+            task_slug="level2-001-conv2d-relu-biasadd",
+            reward=0.85,
+            score_100=85.0,
+            compiled=True,
+            correctness=True,
+            fast_0=1,
+            fast_1=1,
+            fast_2=1,
+            speedup_eager=2.0,
+            ref_eager_ms=2.0,
+            kernel_ms=1.0,
+            n_input_tokens=1200,
+            n_output_tokens=220,
+            cost_usd=0.02,
+            wall_seconds=10.5,
+            trial_dir="/tmp/trial2",
+            n_cache_tokens=600,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            exp_dir = export_rfc0002_bundle(
+                export_root=Path(tmp),
+                experiment_id="kb_test_exp_1",
+                method="skillopt",
+                harness="penguin",
+                penguin_version="0.2.20",
+                model_arg="penguin-go/deepseek-flash",
+                thinking="max",
+                max_turns=14,
+                run_timeout="15m",
+                regime="split_train_test",
+                split_mode="manual_tasks",
+                train_benchmark_id="penguinharness-benchmark-kernelbench-level2-rep-train",
+                test_benchmark_id="penguinharness-benchmark-kernelbench-level2-rep-test",
+                steps_history=[
+                    {
+                        "step": 1,
+                        "version": "v1",
+                        "accepted": True,
+                        "train_metrics": {"per_task": [vars(t1)]},
+                    }
+                ],
+                test_attempts_trials=[[t1], [t2]],
+                now_utc="2026-11-28T05:00:00Z",
+            )
+            meta = load_doc(exp_dir / "meta_info.yaml")
+            self.assertNotIn("_", meta["experiment_id"])
+            self.assertEqual(meta["algorithm"], "skillopt-rsi-toolkit")
+            self.assertTrue((exp_dir / "train-1" / "summary.yaml").is_file())
+            self.assertTrue((exp_dir / "train-1" / "attempt-1.yaml").is_file())
+            test_sum = load_doc(exp_dir / "test" / "summary.yaml")
+            self.assertEqual(test_sum["n_attempt"], 2)
+            self.assertAlmostEqual(test_sum["score_mean"], 80.0)
+            self.assertGreater(test_sum["score_std"], 0.0)
+            self.assertTrue((exp_dir / "test" / "attempt-2.yaml").is_file())
 
 
 if __name__ == "__main__":
