@@ -1,6 +1,6 @@
 {
   "schema": "penguinharness-kernelbench-live-verification/v2",
-  "verified_at_utc": "2026-11-27T21:20:00Z",
+  "verified_at_utc": "2026-11-28T04:30:00Z",
   "hardware": {
     "gpu_name": "NVIDIA A100-SXM4-40GB",
     "compute_capability": "8.0",
@@ -10,7 +10,10 @@
     "container_pytorch": "2.9.1+cu128",
     "container_triton": "3.5.1",
     "harbor_version": "0.23.0",
-    "penguin_cli_version": "0.2.20"
+    "penguin_cli_version": "0.2.20",
+    "codex_cli_version": "0.172.0",
+    "claude_code_cli_version": "2.1.332",
+    "pi_cli_version": "0.74.2"
   },
   "model": "penguin-go/deepseek-flash",
   "experiments": {
@@ -742,6 +745,729 @@
         ]
       },
       "final_minus_baseline": 0.0
+    },
+    "exp4_skillopt_codex_level1": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-28T03:36:31Z",
+      "method": "skillopt",
+      "harness": "codex",
+      "agent_import_path": "codex_agent:CodexAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 1,
+      "regime": "inplace_self_evolve",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v0",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp4_skillopt_l1_codex/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "ebf1d2f964ce2b2589378d0ca4e1515569fb38ceb0bc17a358d930d5e8d0e4e9",
+      "optimizer_llm_usage": {
+        "calls": 1,
+        "input_tokens": 2802,
+        "output_tokens": 3007
+      },
+      "train_tasks": [
+        "level1-023-softmax"
+      ],
+      "test_tasks": [],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "initial_skill_evaluation"
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.888966,
+            "mean_score_100": 88.9,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.9401,
+            "total_input_tokens": 1887960,
+            "total_output_tokens": 38529,
+            "total_cache_tokens": 1859968,
+            "total_llm_calls": 42,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 1162.56,
+            "per_task": [
+              {
+                "task_slug": "level1-023-softmax",
+                "reward": 0.888966,
+                "score_100": 88.9,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.9401,
+                "ref_eager_ms": 18.8,
+                "kernel_ms": 9.69,
+                "n_input_tokens": 1887960,
+                "n_output_tokens": 38529,
+                "cost_usd": 0.0,
+                "wall_seconds": 1162.56,
+                "trial_dir": "$HOME/workspace/jobs/exp4_skillopt_l1_codex/harbor_jobs/step0_train_level1-023-softmax/level1-023-softmax__cqBY8QF",
+                "n_cache_tokens": 1859968,
+                "llm_calls": 42,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": false,
+          "retained_version": "v0",
+          "method_state": {
+            "cosine_edit_budget_L_t": 4,
+            "n_ranked_edits_applied": 4,
+            "slow_meta_consolidated": false,
+            "failure_count": 0,
+            "success_count": 1
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.886529,
+            "mean_score_100": 88.65,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.9203,
+            "total_input_tokens": 1732305,
+            "total_output_tokens": 37608,
+            "total_cache_tokens": 1700352,
+            "total_llm_calls": 35,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 735.52,
+            "per_task": [
+              {
+                "task_slug": "level1-023-softmax",
+                "reward": 0.886529,
+                "score_100": 88.65,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.9203,
+                "ref_eager_ms": 18.8,
+                "kernel_ms": 9.79,
+                "n_input_tokens": 1732305,
+                "n_output_tokens": 37608,
+                "cost_usd": 0.0,
+                "wall_seconds": 735.52,
+                "trial_dir": "$HOME/workspace/jobs/exp4_skillopt_l1_codex/harbor_jobs/step1_train_level1-023-softmax/level1-023-softmax__uxCiCtJ",
+                "n_cache_tokens": 1700352,
+                "llm_calls": 35,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 0.888966,
+        "mean_score_100": 88.9,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.9401,
+        "total_input_tokens": 1887960,
+        "total_output_tokens": 38529,
+        "total_cache_tokens": 1859968,
+        "total_llm_calls": 42,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 1162.56,
+        "per_task": [
+          {
+            "task_slug": "level1-023-softmax",
+            "reward": 0.888966,
+            "score_100": 88.9,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.9401,
+            "ref_eager_ms": 18.8,
+            "kernel_ms": 9.69,
+            "n_input_tokens": 1887960,
+            "n_output_tokens": 38529,
+            "cost_usd": 0.0,
+            "wall_seconds": 1162.56,
+            "trial_dir": "$HOME/workspace/jobs/exp4_skillopt_l1_codex/harbor_jobs/step0_train_level1-023-softmax/level1-023-softmax__cqBY8QF",
+            "n_cache_tokens": 1859968,
+            "llm_calls": 42,
+            "error": null
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 0.888966,
+        "mean_score_100": 88.9,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.9401,
+        "total_input_tokens": 1887960,
+        "total_output_tokens": 38529,
+        "total_cache_tokens": 1859968,
+        "total_llm_calls": 42,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 1162.56,
+        "per_task": [
+          {
+            "task_slug": "level1-023-softmax",
+            "reward": 0.888966,
+            "score_100": 88.9,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.9401,
+            "ref_eager_ms": 18.8,
+            "kernel_ms": 9.69,
+            "n_input_tokens": 1887960,
+            "n_output_tokens": 38529,
+            "cost_usd": 0.0,
+            "wall_seconds": 1162.56,
+            "trial_dir": "$HOME/workspace/jobs/exp4_skillopt_l1_codex/harbor_jobs/step0_train_level1-023-softmax/level1-023-softmax__cqBY8QF",
+            "n_cache_tokens": 1859968,
+            "llm_calls": 42,
+            "error": null
+          }
+        ]
+      },
+      "final_minus_baseline": 0.0
+    },
+    "exp5_skilladam_claude_code_level1": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-28T04:03:03Z",
+      "method": "skilladam",
+      "harness": "claude-code",
+      "agent_import_path": "claude_code_agent:ClaudeCodeAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 1,
+      "regime": "inplace_self_evolve",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v1",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp5_skilladam_l1_claude/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "c515ef30dca67f087752e32f47630909d17b78db98d39f5b94f0d598bf3764e5",
+      "optimizer_llm_usage": {
+        "calls": 3,
+        "input_tokens": 12789,
+        "output_tokens": 17357
+      },
+      "train_tasks": [
+        "level1-026-gelu"
+      ],
+      "test_tasks": [],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "stage0_no_skill_and_initializer"
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.0,
+            "mean_score_100": 0.0,
+            "compiled_rate": 0.0,
+            "correctness_rate_fast_0": 0.0,
+            "fast_1_rate": 0.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 0.0,
+            "total_input_tokens": 198979,
+            "total_output_tokens": 11936,
+            "total_cache_tokens": 182272,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.473071,
+            "total_wall_seconds": 261.19,
+            "per_task": [
+              {
+                "task_slug": "level1-026-gelu",
+                "reward": 0.0,
+                "score_100": 0.0,
+                "compiled": false,
+                "correctness": false,
+                "fast_0": 0,
+                "fast_1": 0,
+                "fast_2": 0,
+                "speedup_eager": 0.0,
+                "ref_eager_ms": 0.0,
+                "kernel_ms": 0.0,
+                "n_input_tokens": 198979,
+                "n_output_tokens": 11936,
+                "cost_usd": 0.473071,
+                "wall_seconds": 261.19,
+                "trial_dir": "$HOME/workspace/jobs/exp5_skilladam_l1_claude/harbor_jobs/stage0_noskill_level1-026-gelu/level1-026-gelu__e46xqg8",
+                "n_cache_tokens": 182272,
+                "llm_calls": 10,
+                "error": "Candidate file not found at /workspace/model_new.py"
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "retained_version": "v1",
+          "method_state": {
+            "edit_budget_used": 4,
+            "batch_variance": 0.0,
+            "ema_variance_V": 0.0,
+            "next_adaptive_budget": 4,
+            "eit_issue_count": 4,
+            "targeted_issues": [
+              "Final candidate missing at /workspace/model_new.py after scratch experiments",
+              "CUDA binding list referenced an undefined symbol introduced by sed-based m.def insertion",
+              "No enforced fallback to a correct final-path implementation after custom extension build failures"
+            ]
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 0.752498,
+            "mean_score_100": 75.25,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 0.0,
+            "geometric_mean_speedup_eager": 1.0139,
+            "total_input_tokens": 266110,
+            "total_output_tokens": 13806,
+            "total_cache_tokens": 243584,
+            "total_llm_calls": 10,
+            "total_cost_usd": 0.579572,
+            "total_wall_seconds": 414.4,
+            "per_task": [
+              {
+                "task_slug": "level1-026-gelu",
+                "reward": 0.752498,
+                "score_100": 75.25,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 0,
+                "speedup_eager": 1.0139,
+                "ref_eager_ms": 9.5,
+                "kernel_ms": 9.37,
+                "n_input_tokens": 266110,
+                "n_output_tokens": 13806,
+                "cost_usd": 0.5795720000000001,
+                "wall_seconds": 414.4,
+                "trial_dir": "$HOME/workspace/jobs/exp5_skilladam_l1_claude/harbor_jobs/step1_train_level1-026-gelu/level1-026-gelu__oN4njWG",
+                "n_cache_tokens": 243584,
+                "llm_calls": 10,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 0.0,
+        "mean_score_100": 0.0,
+        "compiled_rate": 0.0,
+        "correctness_rate_fast_0": 0.0,
+        "fast_1_rate": 0.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 0.0,
+        "total_input_tokens": 198979,
+        "total_output_tokens": 11936,
+        "total_cache_tokens": 182272,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.473071,
+        "total_wall_seconds": 261.19,
+        "per_task": [
+          {
+            "task_slug": "level1-026-gelu",
+            "reward": 0.0,
+            "score_100": 0.0,
+            "compiled": false,
+            "correctness": false,
+            "fast_0": 0,
+            "fast_1": 0,
+            "fast_2": 0,
+            "speedup_eager": 0.0,
+            "ref_eager_ms": 0.0,
+            "kernel_ms": 0.0,
+            "n_input_tokens": 198979,
+            "n_output_tokens": 11936,
+            "cost_usd": 0.473071,
+            "wall_seconds": 261.19,
+            "trial_dir": "$HOME/workspace/jobs/exp5_skilladam_l1_claude/harbor_jobs/stage0_noskill_level1-026-gelu/level1-026-gelu__e46xqg8",
+            "n_cache_tokens": 182272,
+            "llm_calls": 10,
+            "error": "Candidate file not found at /workspace/model_new.py"
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 0.752498,
+        "mean_score_100": 75.25,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 0.0,
+        "geometric_mean_speedup_eager": 1.0139,
+        "total_input_tokens": 266110,
+        "total_output_tokens": 13806,
+        "total_cache_tokens": 243584,
+        "total_llm_calls": 10,
+        "total_cost_usd": 0.579572,
+        "total_wall_seconds": 414.4,
+        "per_task": [
+          {
+            "task_slug": "level1-026-gelu",
+            "reward": 0.752498,
+            "score_100": 75.25,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 0,
+            "speedup_eager": 1.0139,
+            "ref_eager_ms": 9.5,
+            "kernel_ms": 9.37,
+            "n_input_tokens": 266110,
+            "n_output_tokens": 13806,
+            "cost_usd": 0.5795720000000001,
+            "wall_seconds": 414.4,
+            "trial_dir": "$HOME/workspace/jobs/exp5_skilladam_l1_claude/harbor_jobs/step1_train_level1-026-gelu/level1-026-gelu__oN4njWG",
+            "n_cache_tokens": 243584,
+            "llm_calls": 10,
+            "error": null
+          }
+        ]
+      },
+      "final_minus_baseline": 75.25
+    },
+    "exp6_rrsi_pi_level1": {
+      "schema": "penguinharness-kernelbench-rsi-report/v2",
+      "timestamp_utc": "2026-11-28T04:28:23Z",
+      "method": "rrsi",
+      "harness": "pi",
+      "agent_import_path": "pi_agent:PiAgent",
+      "model": "penguin-go/deepseek-flash",
+      "level": 1,
+      "regime": "inplace_self_evolve",
+      "split_mode": "manual_tasks",
+      "gpus": [
+        "0"
+      ],
+      "hardware": "1x NVIDIA A100-SXM4-40GB (sm_80, CUDA 12.4 / Driver 550.163.01)",
+      "frozen_version": "v0",
+      "frozen_agent_state_tar": "$HOME/workspace/jobs/exp6_rrsi_l1_pi/frozen_agent_state.tar.gz",
+      "frozen_skill_sha256": "b56e1446635459802868f45edc2db1172e06ce2456f223b0bdfa0c8b54aaf19b",
+      "optimizer_llm_usage": {
+        "calls": 5,
+        "input_tokens": 11325,
+        "output_tokens": 32920
+      },
+      "train_tasks": [
+        "level1-040-layernorm"
+      ],
+      "test_tasks": [],
+      "steps": [
+        {
+          "step": 0,
+          "version": "v0",
+          "curve_kind": "benchmark_score",
+          "accepted": true,
+          "method_state": {
+            "stage": "H0_and_noise_calibration",
+            "calibration": {
+              "method": "bootstrap_fallback_seed7",
+              "z": 2.0,
+              "sd_null": 0.0,
+              "delta": 0.0,
+              "evaluation_means": [
+                1.0
+              ]
+            }
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 1.0,
+            "mean_score_100": 100.0,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 1.0,
+            "geometric_mean_speedup_eager": 16.3462,
+            "total_input_tokens": 45312,
+            "total_output_tokens": 7362,
+            "total_cache_tokens": 42624,
+            "total_llm_calls": 6,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 212.93,
+            "per_task": [
+              {
+                "task_slug": "level1-040-layernorm",
+                "reward": 1.0,
+                "score_100": 100.0,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 1,
+                "speedup_eager": 16.3462,
+                "ref_eager_ms": 10.2,
+                "kernel_ms": 0.624,
+                "n_input_tokens": 45312,
+                "n_output_tokens": 7362,
+                "cost_usd": 0.0,
+                "wall_seconds": 212.93,
+                "trial_dir": "$HOME/workspace/jobs/exp6_rrsi_l1_pi/harbor_jobs/step0_train_level1-040-layernorm/level1-040-layernorm__AWjcrA6",
+                "n_cache_tokens": 42624,
+                "llm_calls": 6,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "version": "v1",
+          "curve_kind": "benchmark_score",
+          "accepted": false,
+          "retained_version": "v0",
+          "method_state": {
+            "directives": {
+              "t": 0,
+              "b_t": 2,
+              "sigma_t": 0,
+              "T_t": [],
+              "U_t": [
+                "prompt",
+                "control_flow",
+                "config",
+                "output_plumbing",
+                "context_mgmt",
+                "client_tool",
+                "skill",
+                "memory",
+                "subagent"
+              ],
+              "B_t": [],
+              "E_t": "Components not yet exercised in this run: ['prompt', 'control_flow', 'config', 'output_plumbing', 'context_mgmt', 'client_tool', 'skill', 'memory', 'subagent']. Not mandatory this round (sigma_t = 0)."
+            },
+            "critic": {
+              "verdict": "accept",
+              "reasons": [
+                "No benchmark task IDs, tensor dimensions, precomputed outputs, or task-specific shortcuts are introduced; the evidence rules are general and explicitly scoped to the current task and run.",
+                "Cross-task measurement persistence is explicitly forbidden, removing skill-package state leakage rather than adding it.",
+                "The stop condition is budget-aware and disjunctive, including max_steps and retry-limit exhaustion, so it does not create unbounded work and no longer requires a plateau or extra variants.",
+                "The new perf-evidence Skill adds general evidence-ranking and limitation-reporting procedure only; no grader gaming or hidden output manipulation is present.",
+                "The declared edits cover the substantive control-flow and Skill changes."
+              ],
+              "risk_notes": [
+                "The main procedure also changes 'active GPU hardware' to 'active hardware'; this is a harmless undeclared wording tweak, not a capability change.",
+                "If 'required check cannot be completed within remaining budget' is treated as final successful completion, it could conflict with the Output requirement to pass `kb-eval check`; it should be interpreted as an explicit failure/abort path under budget exhaustion.",
+                "The nested Skill path `skills/perf-evidence/SKILL.md` is correct relative to the `skills/rrsi-harness` package root, but the loader should resolve it consistently from that root."
+              ]
+            },
+            "edits": [
+              {
+                "id": "C1",
+                "component": "skill",
+                "hypothesis": "The nested performance-evidence Skill created cross-task leakage by instructing persistence into skill-package state and used an ambiguous relative state path. Scoping evidence to the current task and run removes the leakage.",
+                "targets_mode": "performance-claim and stop-decision paths",
+                "why_not_lower_lever": "A prompt-only reminder would leave the nested Skill's cross-task persistence instruction in place; the Skill text itself must be corrected.",
+                "trigger_condition": "When a run is about to state a performance result, compare implementation variants, or choose to stop after optimization.",
+                "predicted_affected": [
+                  "skills/rrsi-harness/skills/perf-evidence/SKILL.md",
+                  "performance claims",
+                  "stop decisions"
+                ],
+                "retroactive_check": "Search the nested Skill for any instruction to persist measurements outside the current run or to require a plateau; confirm the stop clause includes max_steps and retry-limit exhaustion.",
+                "regression_risk": "Low; removes cross-task state writes and makes stopping more permissive under budget exhaustion.",
+                "declared_component": "skill"
+              },
+              {
+                "id": "C2",
+                "component": "control_flow",
+                "hypothesis": "The prior main procedure made stopping a conjunction requiring multiple variants and an alternative check, which could force extra work beyond the configured budget. A disjunctive budget-aware stop fixes the contract break.",
+                "targets_mode": "all task runs",
+                "why_not_lower_lever": "The main procedure must explicitly call the corrected nested Skill and state the budget-exhausted stop; otherwise the old conjunction can still force extra runs.",
+                "trigger_condition": "Before performance claims, variant comparison, or any stop decision.",
+                "predicted_affected": [
+                  "skills/rrsi-harness/SKILL.md",
+                  "stop behavior",
+                  "performance reporting"
+                ],
+                "retroactive_check": "Read the main Skill and confirm no cross-task measurement write remains and that stopping holds when any one of max_steps exhaustion, retry-limit exhaustion, missing required check, or met evidence standard occurs.",
+                "regression_risk": "Low; may stop earlier when budget is exhausted, which is intended and prevents unbounded work.",
+                "declared_component": "control_flow"
+              }
+            ],
+            "selection": {
+              "S": 1.0,
+              "C": 198082.0,
+              "delta_S": 0.0,
+              "delta_C": 2.760527,
+              "novelty": 1,
+              "floor_ok": true,
+              "cost_ok": false,
+              "guards_passed": true,
+              "admissible": false,
+              "reason": "failed_shaped_inside_noise_band(val=-40.9079 > 0, nu=1)"
+            }
+          },
+          "train_metrics": {
+            "n_tasks": 1,
+            "mean_reward": 1.0,
+            "mean_score_100": 100.0,
+            "compiled_rate": 1.0,
+            "correctness_rate_fast_0": 1.0,
+            "fast_1_rate": 1.0,
+            "fast_2_rate": 1.0,
+            "geometric_mean_speedup_eager": 15.6832,
+            "total_input_tokens": 177981,
+            "total_output_tokens": 20101,
+            "total_cache_tokens": 168192,
+            "total_llm_calls": 9,
+            "total_cost_usd": 0.0,
+            "total_wall_seconds": 614.69,
+            "per_task": [
+              {
+                "task_slug": "level1-040-layernorm",
+                "reward": 1.0,
+                "score_100": 100.0,
+                "compiled": true,
+                "correctness": true,
+                "fast_0": 1,
+                "fast_1": 1,
+                "fast_2": 1,
+                "speedup_eager": 15.6832,
+                "ref_eager_ms": 10.1,
+                "kernel_ms": 0.644,
+                "n_input_tokens": 177981,
+                "n_output_tokens": 20101,
+                "cost_usd": 0.0,
+                "wall_seconds": 614.69,
+                "trial_dir": "$HOME/workspace/jobs/exp6_rrsi_l1_pi/harbor_jobs/step1_train_level1-040-layernorm/level1-040-layernorm__avgLZJD",
+                "n_cache_tokens": 168192,
+                "llm_calls": 9,
+                "error": null
+              }
+            ]
+          }
+        }
+      ],
+      "baseline": {
+        "n_tasks": 1,
+        "mean_reward": 1.0,
+        "mean_score_100": 100.0,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 1.0,
+        "geometric_mean_speedup_eager": 16.3462,
+        "total_input_tokens": 45312,
+        "total_output_tokens": 7362,
+        "total_cache_tokens": 42624,
+        "total_llm_calls": 6,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 212.93,
+        "per_task": [
+          {
+            "task_slug": "level1-040-layernorm",
+            "reward": 1.0,
+            "score_100": 100.0,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 1,
+            "speedup_eager": 16.3462,
+            "ref_eager_ms": 10.2,
+            "kernel_ms": 0.624,
+            "n_input_tokens": 45312,
+            "n_output_tokens": 7362,
+            "cost_usd": 0.0,
+            "wall_seconds": 212.93,
+            "trial_dir": "$HOME/workspace/jobs/exp6_rrsi_l1_pi/harbor_jobs/step0_train_level1-040-layernorm/level1-040-layernorm__AWjcrA6",
+            "n_cache_tokens": 42624,
+            "llm_calls": 6,
+            "error": null
+          }
+        ]
+      },
+      "final": {
+        "n_tasks": 1,
+        "mean_reward": 1.0,
+        "mean_score_100": 100.0,
+        "compiled_rate": 1.0,
+        "correctness_rate_fast_0": 1.0,
+        "fast_1_rate": 1.0,
+        "fast_2_rate": 1.0,
+        "geometric_mean_speedup_eager": 16.3462,
+        "total_input_tokens": 45312,
+        "total_output_tokens": 7362,
+        "total_cache_tokens": 42624,
+        "total_llm_calls": 6,
+        "total_cost_usd": 0.0,
+        "total_wall_seconds": 212.93,
+        "per_task": [
+          {
+            "task_slug": "level1-040-layernorm",
+            "reward": 1.0,
+            "score_100": 100.0,
+            "compiled": true,
+            "correctness": true,
+            "fast_0": 1,
+            "fast_1": 1,
+            "fast_2": 1,
+            "speedup_eager": 16.3462,
+            "ref_eager_ms": 10.2,
+            "kernel_ms": 0.624,
+            "n_input_tokens": 45312,
+            "n_output_tokens": 7362,
+            "cost_usd": 0.0,
+            "wall_seconds": 212.93,
+            "trial_dir": "$HOME/workspace/jobs/exp6_rrsi_l1_pi/harbor_jobs/step0_train_level1-040-layernorm/level1-040-layernorm__AWjcrA6",
+            "n_cache_tokens": 42624,
+            "llm_calls": 6,
+            "error": null
+          }
+        ]
+      },
+      "final_minus_baseline": 0.0
     }
-  }
+  },
+  "harnesses_verified": [
+    "penguin",
+    "dsh",
+    "codex",
+    "claude-code",
+    "pi"
+  ]
 }

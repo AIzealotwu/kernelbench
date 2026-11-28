@@ -274,7 +274,7 @@ def run_harbor_trial(
         bundle = resolve_install_bundle(penguin_version)
         if bundle:
             cmd.extend(["--ak", f"install_bundle={bundle}"])
-    elif harness == "dsh":
+    elif harness in ("dsh", "claude-code"):
         cmd.extend(["--ak", f"max_turns={max_turns}"])
 
     if agent_state_tar is not None:
@@ -359,6 +359,12 @@ def run_harbor_trial(
             llm_calls = sum(
                 1 for line in dsh_events.read_text(encoding="utf-8", errors="replace").splitlines() if '"assistant":' in line
             )
+        elif (t_dir / "agent" / "claude-code.txt").exists():
+            cc_text = (t_dir / "agent" / "claude-code.txt").read_text(encoding="utf-8", errors="replace")
+            llm_calls = sum(1 for line in cc_text.splitlines() if '"type":"assistant"' in line)
+        elif (t_dir / "agent" / "pi.txt").exists():
+            pi_text = (t_dir / "agent" / "pi.txt").read_text(encoding="utf-8", errors="replace")
+            llm_calls = sum(1 for line in pi_text.splitlines() if '"type":"message_end"' in line and '"role":"assistant"' in line)
 
     return TrialMeasurement(
         task_slug=task_slug,

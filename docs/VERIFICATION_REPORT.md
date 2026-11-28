@@ -8,7 +8,7 @@
 | **Host NVIDIA Driver / CUDA** | Driver `550.163.01` (`nvidia` + `nvidia_uvm` active) · CUDA `12.4` |
 | **Container Runtime Image** | `kernelbench-harbor:cu124-sm80` (`PyTorch 2.9.1+cu128`, `Triton 3.5.1`, `nvcc 12.4`, `ninja`) |
 | **Evaluation Harness Runner** | `Harbor 0.23.0` (`uvx --from harbor==0.23.0 harbor run`) |
-| **Target Agent Harnesses** | `penguin` (`penguin_agent:PenguinAgent`, Penguin CLI `0.2.20`) · `dsh` (`dsh_agent:DSHAgent`) · `codex` · `claude-code` · `pi` |
+| **Target Agent Harnesses (All 5 Verified Live on A100)** | `penguin` (`penguin_agent:PenguinAgent`, Penguin CLI `0.2.20`) · `dsh` (`dsh_agent:DSHAgent`) · `codex` (`codex_agent:CodexAgent`, Codex CLI `0.172.0`) · `claude-code` (`claude_code_agent:ClaudeCodeAgent`, Claude Code CLI `2.1.332`) · `pi` (`pi_agent:PiAgent`, Pi CLI `0.74.2`) |
 | **Model (`<provider>/<model_id>`)** | `penguin-go/deepseek-flash` |
 | **Official RSI Algorithms** | `skillopt` (`arXiv:2605.23904v1`) · `skilladam` (`arXiv:2609.08944v1`) · `rrsi` (`arXiv:2609.24972v2`) |
 
@@ -42,6 +42,9 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
 | **Exp 1** | `skillopt` | `dsh` (`dsh_agent:DSHAgent`) | Level 1 (`split_train_test`) | `75.39` $\rightarrow$ **`100.00`** (Accepted) | `1.0215x` $\rightarrow$ `191.16x` | `75.35` $\rightarrow$ **`75.39`** (`+0.04`) | `3,021` / `2,428` |
 | **Exp 2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | Level 2 (`split_train_test`) | `0.00` $\rightarrow$ **`77.15`** (`+77.15`, Accepted) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | Train Evolved (`v1` Frozen) | `7,947` / `8,278` |
 | **Exp 3** | `rrsi` | `penguin` (`PenguinAgent` `0.2.20`) | Level 3 (`inplace_self_evolve`) | `83.06` (`H_0`) vs `81.69` (`v1`, Rejected by Alg. 2) | **`1.5007x`** (`10.70 ms` $\rightarrow$ `7.13 ms`) | **`83.06`** (`H_0` Retained) | `7,051` / `5,545` |
+| **Exp 4** | `skillopt` | `codex` (`CodexAgent` `0.172.0`) | Level 1 (`inplace_self_evolve`) | `88.90` (`v0`) vs `88.65` (`v1`, Rejected) | **`1.9401x`** (`18.80 ms` $\rightarrow$ `9.69 ms`) | **`88.90`** (`v0` Retained) | `2,802` / `3,007` |
+| **Exp 5** | `skilladam` | `claude-code` (`ClaudeCodeAgent` `2.1.332`) | Level 1 (`inplace_self_evolve`) | `0.00` $\rightarrow$ **`75.25`** (`+75.25`, Accepted) | `0.00x` $\rightarrow$ **`1.0139x`** (`9.50 ms` $\rightarrow$ `9.37 ms`) | **`75.25`** (`v1` Accepted) | `12,789` / `17,357` |
+| **Exp 6** | `rrsi` | `pi` (`PiAgent` `0.74.2`) | Level 1 (`inplace_self_evolve`) | `100.00` (`H_0`) vs `100.00` (`v1`, Cost-Rejected by Alg. 2) | **`16.3462x`** (`10.20 ms` $\rightarrow$ `0.624 ms`) | **`100.00`** (`H_0` Retained) | `11,325` / `32,920` |
 
 ---
 
@@ -137,3 +140,87 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
   4. **Step 1 (`v1` Screened Candidate Evaluation & Algorithm 2 Selection)**:
      - Candidate `v1` compiled, passed all 5 seeds (`correctness=true`), and achieved `kernel_ms=7.53 ms` vs `ref_eager_ms=10.60 ms` (`1.4077x` speedup, `reward=0.816914` / `score_100=81.69`, `C=757,863` tokens).
      - **RRSI Algorithm 2 Selection**: Computed $\Delta S = -0.013669$, $\Delta C = +0.103307$, $\nu(l') = 0$. Since $S' = 0.816914 < S^* - \delta = 0.830583$, Algorithm 2 rejected `v1` (`below_floor: S'=0.8169 < S_star - delta = 0.8306`) and retained `v0` (`83.06`, `1.5007x` speedup) as `frozen_agent_state.tar.gz`.
+
+---
+
+### 3.4 Experiment 4: `SkillOpt` × `Codex` (`0.172.0`) · Level 1 (`level1-023-softmax`)
+
+- **Command**:
+  ```bash
+  uv run rsi_bridge/run_rsi_kernelbench.py \
+    --method skillopt \
+    --harness codex \
+    --model penguin-go/deepseek-flash \
+    --level 1 \
+    --train-tasks level1-023-softmax \
+    --regime inplace_self_evolve \
+    --rounds 1 \
+    --gpus 0 \
+    --output-dir jobs/exp4_skillopt_l1_codex
+  ```
+- **Step-by-Step Telemetry**:
+  1. **Step 0 (`v0` Baseline Skill on `level1-023-softmax`)**:
+     - `CodexAgent` (`@openai/codex` `0.172.0`) routed via `wire_api = "responses"` (`https://go.penguin.ooo/api/openai`) authored a vectorized online warp-reduction CUDA C++ softmax kernel (`load_inline`).
+     - Verifier result: `compiled=true`, `correctness=true` (`max_abs_diff=0.0` across all 5 seeds `1001..1005`), **`ref_eager_ms=18.80 ms` $\rightarrow$ `kernel_ms=9.69 ms` (`1.9401x` speedup)**, **`reward=0.888966` (`score_100=88.90`)**, `0` exceptions (`1,887,960` input tokens, `1,859,968` cached tokens, `38,529` output tokens, `42` LLM calls).
+  2. **`SkillOpt` Trajectory Reflection & Cosine-Bounded Patch (`L_1 = 4`)**:
+     - Applied 4 ranked fast-update edits (`2,802` input tokens, `3,007` output tokens).
+  3. **Step 1 (`v1` Candidate Skill on `level1-023-softmax`)**:
+     - `CodexAgent` authored a cooperative shared-memory + online warp-reduction softmax kernel (`softmax_cooperative_kernel`), achieving `compiled=true`, `correctness=true`, `ref_eager_ms=18.80 ms` $\rightarrow$ `kernel_ms=9.79 ms` (`1.9203x` speedup, `reward=0.886529` / `score_100=88.65`, `1,732,305` input tokens, `35` LLM calls).
+     - Candidate selection rejected `v1` (`88.65 < 88.90`) and retained `v0` (`88.90`, `1.9401x` speedup) as `frozen_agent_state.tar.gz`.
+
+---
+
+### 3.5 Experiment 5: `SkillAdam` × `Claude Code` (`2.1.332`) · Level 1 (`level1-026-gelu`)
+
+- **Command**:
+  ```bash
+  uv run rsi_bridge/run_rsi_kernelbench.py \
+    --method skilladam \
+    --harness claude-code \
+    --model penguin-go/deepseek-flash \
+    --level 1 \
+    --train-tasks level1-026-gelu \
+    --regime inplace_self_evolve \
+    --rounds 1 \
+    --max-turns 10 \
+    --gpus 0 \
+    --output-dir jobs/exp5_skilladam_l1_claude
+  ```
+- **Step-by-Step Telemetry**:
+  1. **Stage 0 (No-Skill Rollout on `level1-026-gelu`)**:
+     - Without an optimization Skill, `ClaudeCodeAgent` (`@anthropic-ai/claude-code` `2.1.332`) spent all 10 turns building standalone scratch experiments in `/workspace/exp/kernels.cu`, broke its `PYBIND11_MODULE` `m.def` registration via `sed`, and never wrote `/workspace/model_new.py`, yielding `reward=0.0` (`score_100=0.0`, `198,979` input tokens, `11,936` output tokens).
+  2. **`SkillAdam` Stage-0 Initialization & Evolving Issue Tracker (`EIT.json`, `b_1 = 4`)**:
+     - The `SkillAdam` Failure Reflector extracted 4 issues into `EIT.json`, targeting:
+       1. `"Final candidate missing at /workspace/model_new.py after scratch experiments"`
+       2. `"CUDA binding list referenced an undefined symbol introduced by sed-based m.def insertion"`
+       3. `"No enforced fallback to a correct final-path implementation after custom extension build failures"`
+     - Optimizer LLM usage: `3` calls (`12,789` input tokens, `17,357` output tokens).
+  3. **Step 1 (`v1` Evolved Skill on `level1-026-gelu`)**:
+     - Guided by the evolved `SKILL.md` (`v1`), `ClaudeCodeAgent` immediately wrote `/workspace/model_new.py` first (`gelu_vec4_kernel` with `float4` vectorization and `UNROLL=4`), verified compilation and numerical equivalence via `kb-eval compile` and `kb-eval check`, and achieved **`compiled=true`, `correctness=true`, `ref_eager_ms=9.50 ms` $\rightarrow$ `kernel_ms=9.37 ms` (`1.0139x` speedup, `1.398 TB/s`), `reward=0.752498` (`score_100=75.25`, `+75.25` gain over Stage 0)**!
+
+---
+
+### 3.6 Experiment 6: `RRSI` × `Pi Coding Agent` (`0.74.2`) · Level 1 (`level1-040-layernorm`)
+
+- **Command**:
+  ```bash
+  uv run rsi_bridge/run_rsi_kernelbench.py \
+    --method rrsi \
+    --harness pi \
+    --model penguin-go/deepseek-flash \
+    --level 1 \
+    --train-tasks level1-040-layernorm \
+    --regime inplace_self_evolve \
+    --rounds 1 \
+    --gpus 0 \
+    --output-dir jobs/exp6_rrsi_l1_pi
+  ```
+- **Step-by-Step Telemetry**:
+  1. **Step 0 (`H_0` Initial Harness Evaluation on `level1-040-layernorm`)**:
+     - `PiAgent` (`@earendil-works/pi-coding-agent` `0.74.2`) identified that PyTorch's native `nn.LayerNorm` over `normalized_shape=(64, 256, 256)` (`batch_size=16`) only launches `16` thread blocks across `108` A100 SMs (`10.20 ms`, `~74 GB/s`).
+     - It authored a 3-stage split-reduction CUDA C++ kernel (`partial_stats` with `2,048` blocks + `finalize_stats` in `fp64` + `apply_norm` with `float4` vectorization), achieving **`ref_eager_ms=10.20 ms` $\rightarrow$ `kernel_ms=0.624 ms` (`16.3462x` speedup, `1.34 TB/s` = `87%` of A100 peak HBM2e bandwidth)** and **`reward=1.0` (`score_100=100.00`, `fast_0=1, fast_1=1, fast_2=1`)** in just `6` LLM calls (`45,312` input tokens, `7,362` output tokens, `212.93s`)!
+  2. **RRSI Three-Lens Analyst, Proposer & Leakage Critic (`5` LLM calls, `11,325` in / `32,920` out)**:
+     - Proposed two edits (`C1` in `skill`: nested `skills/perf-evidence/SKILL.md` with run-scoped evidence rules; `C2` in `control_flow`: disjunctive budget-aware stop rule), which passed all 7 Critic checks (`verdict: "accept"`).
+  3. **Step 1 (`v1` Screened Candidate Evaluation & Algorithm 2 Token-Cost Regularization)**:
+     - Candidate `v1` also achieved **`reward=1.0` (`score_100=100.00`, `15.6832x` speedup, `10.10 ms` $\rightarrow$ `0.644 ms`, `fast_2=1`)**, but required `9` LLM calls and `177,981` input tokens (`+276%` token cost, $\Delta C = +2.7605$).
+     - **RRSI Algorithm 2 Selection**: Because $\Delta S = 0.0$ lies inside the noise band while token cost increased ($\Delta C = +2.7605 > 0 \Rightarrow \texttt{cost\_ok=false}$), Algorithm 2 rejected `v1` (`failed_shaped_inside_noise_band(val=-40.9079 > 0, nu=1)`) and retained the `3.9×` more token-efficient `H_0` (`45,312` input tokens, `16.3462x` speedup, `score_100=100.00`) as `frozen_agent_state.tar.gz`.

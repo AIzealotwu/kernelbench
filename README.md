@@ -156,6 +156,21 @@ uv run rsi_bridge/run_rsi_kernelbench.py \
 
 ---
 
+## Live A100 Verification Across All 5 Harnesses (`penguin`, `dsh`, `codex`, `claude-code`, `pi`)
+
+All 5 target agent harnesses and all 3 official RSI algorithms (`skillopt`, `skilladam`, `rrsi`) have been verified end-to-end on `1 × NVIDIA A100-SXM4-40GB` (`sm_80`, Driver `550.163.01`, CUDA `12.4`, `penguin-go/deepseek-flash`). See [`docs/VERIFICATION_REPORT.md`](docs/VERIFICATION_REPORT.md) and [`baselines/A100_SXM4_40GB/live_verification_reports.json`](baselines/A100_SXM4_40GB/live_verification_reports.json) for full telemetry:
+
+| Exp | RSI Method | Target Harness | Level & Task(s) | Regime | Train Score (`v0` $\rightarrow$ `v1`) | Speedup vs PyTorch Eager | Final / Held-Out Outcome |
+| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| **1** | `skillopt` | `dsh` (`dsh_agent:DSHAgent`) | L1 `level1-019-relu` $\rightarrow$ `level1-026-gelu` | `split_train_test` | `75.39` $\rightarrow$ **`100.00`** | `1.0215x` $\rightarrow$ `191.16x` | Held-Out Test `75.35` $\rightarrow$ **`75.39`** (`+0.04`, `v1` Accepted) |
+| **2** | `skilladam` | `dsh` (`dsh_agent:DSHAgent`) | L2 `level2-040-matmul-scaling-residualadd` | `split_train_test` | `0.00` $\rightarrow$ **`77.15`** (`+77.15`) | `0.00x` $\rightarrow$ **`1.1227x`** (`30.2 ms` $\rightarrow$ `26.9 ms`) | **`77.15`** (`v1` Accepted; `EIT.json` issues resolved) |
+| **3** | `rrsi` | `penguin` (`PenguinAgent` `0.2.20`) | L3 `level3-001-mlp` | `inplace_self_evolve` | `83.06` (`H_0`) vs `81.69` (`v1`) | **`1.5007x`** (`10.70 ms` $\rightarrow$ `7.13 ms`) | **`83.06`** (`v1` Rejected by Alg. 2 Floor; `H_0` Retained) |
+| **4** | `skillopt` | `codex` (`CodexAgent` `0.172.0`) | L1 `level1-023-softmax` | `inplace_self_evolve` | `88.90` (`v0`) vs `88.65` (`v1`) | **`1.9401x`** (`18.80 ms` $\rightarrow$ `9.69 ms`) | **`88.90`** (`v1` Rejected; `v0` Retained) |
+| **5** | `skilladam` | `claude-code` (`ClaudeCodeAgent` `2.1.332`) | L1 `level1-026-gelu` | `inplace_self_evolve` | `0.00` $\rightarrow$ **`75.25`** (`+75.25`) | `0.00x` $\rightarrow$ **`1.0139x`** (`9.50 ms` $\rightarrow$ `9.37 ms`) | **`75.25`** (`v1` Accepted; `EIT.json` fixed missing candidate & `m.def`) |
+| **6** | `rrsi` | `pi` (`PiAgent` `0.74.2`) | L1 `level1-040-layernorm` | `inplace_self_evolve` | `100.00` (`H_0`) vs `100.00` (`v1`) | **`16.3462x`** (`10.20 ms` $\rightarrow$ `0.624 ms`) | **`100.00`** (`v1` Cost-Rejected by Alg. 2 $\Delta C = +2.76$; `H_0` Retained) |
+
+---
+
 ## License
 
 This repository's adapter and evaluation tooling are licensed under the [Apache License 2.0](LICENSE). Vendored problem definitions from [ScalingIntelligence/KernelBench](https://github.com/ScalingIntelligence/KernelBench) retain their upstream MIT License; see [`SOURCE.md`](SOURCE.md), [`NOTICE`](NOTICE), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

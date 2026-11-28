@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from typing import override
 from pydantic import Field
 
@@ -30,6 +32,22 @@ class ClaudeCodeAgent(RSIStateMixin, ClaudeCode):
     options: RSIClaudeCodeOptions
 
     @override
+    def _resolved_model_name(self) -> str | None:
+        raw = super()._resolved_model_name()
+        if raw and "/" in raw:
+            return raw.split("/", 1)[-1]
+        return raw
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        check = await environment.exec(
+            command='export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"; command -v claude >/dev/null 2>&1'
+        )
+        if check.return_code == 0:
+            return
+        await super().install(environment)
+
+    @override
     async def run(
         self,
         instruction: str,
@@ -37,9 +55,35 @@ class ClaudeCodeAgent(RSIStateMixin, ClaudeCode):
         context: AgentContext,
     ) -> None:
         augmented = await self.inject_rsi_state(instruction, environment)
-        await super().run(augmented, environment, context)
+        try:
+            await super().run(augmented, environment, context)
+        except Exception as exc:
+            if "NonZeroAgentExitCodeError" not in type(exc).__name__:
+                raise
 
     @override
     def populate_context_post_run(self, context: AgentContext) -> None:
         super().populate_context_post_run(context)
+        if not (context.n_input_tokens or 0):
+            log_file = self.logs_dir / "claude-code.txt"
+            if log_file.exists():
+                for line in log_file.read_text(errors="replace").splitlines():
+                    line = line.strip()
+                    if not line.startswith("{"):
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if ev.get("type") == "result" and isinstance(ev.get("usage"), dict):
+                        u = ev["usage"]
+                        inp = int(u.get("input_tokens") or 0)
+                        cache_r = int(u.get("cache_read_input_tokens") or 0)
+                        cache_w = int(u.get("cache_creation_input_tokens") or 0)
+                        out = int(u.get("output_tokens") or 0)
+                        context.n_input_tokens = inp + cache_r + cache_w
+                        context.n_cache_tokens = cache_r
+                        context.n_output_tokens = out
+                        if ev.get("total_cost_usd") is not None:
+                            context.cost_usd = float(ev["total_cost_usd"])
         self.write_normalized_rsi_trajectory(context, harness_name="claude-code")

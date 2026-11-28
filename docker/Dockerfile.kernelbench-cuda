@@ -46,6 +46,18 @@ COPY harbor_kit/kb_eval_cli.py /opt/kernelbench/kb_eval_cli.py
 RUN chmod +x /opt/kernelbench/kb_eval_cli.py && \
     ln -sf /opt/kernelbench/kb_eval_cli.py /usr/local/bin/kb-eval
 
-# 6. Prepare default workspace and persistent compilation cache
+# 6. Pre-install Node.js 22 and cross-harness CLIs (Codex, Claude Code, Pi) for fast container startup
+COPY adapters/penguin_agent/node_install.sh /tmp/node_install.sh
+RUN apt-get update -y && apt-get install -y --no-install-recommends ripgrep procps && \
+    sh /tmp/node_install.sh 22.14.0 /usr/local && \
+    rm -f /tmp/node_install.sh && \
+    npm install -g @openai/codex @anthropic-ai/claude-code @earendil-works/pi-coding-agent && \
+    mkdir -p /root/.nvm /root/.local/bin && \
+    printf 'export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"\n' > /root/.nvm/nvm.sh && \
+    chmod +x /root/.nvm/nvm.sh && \
+    ln -sf /usr/local/bin/claude /root/.local/bin/claude && \
+    rm -rf /var/lib/apt/lists/* /root/.npm
+
+# 7. Prepare default workspace and persistent compilation cache
 RUN mkdir -p /workspace /root/.cache/torch_extensions /root/.ccache /logs/verifier
 WORKDIR /workspace

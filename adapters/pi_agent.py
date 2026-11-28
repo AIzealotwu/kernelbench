@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from typing import override
 from pydantic import Field
 
@@ -30,6 +32,29 @@ class PiAgent(RSIStateMixin, Pi):
     options: RSIPiOptions
 
     @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        check = await environment.exec(
+            command="if [ -s ~/.nvm/nvm.sh ]; then . ~/.nvm/nvm.sh; fi; command -v pi >/dev/null 2>&1"
+        )
+        if check.return_code == 0:
+            return
+        await super().install(environment)
+
+    @override
+    def _build_custom_models_json(
+        self,
+        access,
+        model_id: str,
+    ):
+        models_json = super()._build_custom_models_json(access, model_id)
+        if models_json and "providers" in models_json:
+            for prov in models_json["providers"].values():
+                api_key_ref = prov.get("apiKey")
+                if isinstance(api_key_ref, str) and api_key_ref.startswith("$"):
+                    prov["apiKey"] = api_key_ref[1:]
+        return models_json
+
+    @override
     async def run(
         self,
         instruction: str,
@@ -37,6 +62,18 @@ class PiAgent(RSIStateMixin, Pi):
         context: AgentContext,
     ) -> None:
         augmented = await self.inject_rsi_state(instruction, environment)
+        augmented += (
+            "\n\n[Execution Budget Reminder] Complete the task in at most 8 tool calls: "
+            "inspect the reference model, write a fused CUDA extension to /workspace/model_new.py, "
+            "run `kb-eval compile && kb-eval check && kb-eval bench`, and stop immediately once verified."
+        )
+        if self.model_name and "/" in self.model_name:
+            provider = self.model_name.split("/", 1)[0]
+            env_prefix = re.sub(r"[^A-Za-z0-9]", "_", provider).upper()
+            if not os.environ.get(f"{env_prefix}_API_KEY") and os.environ.get("OPENAI_API_KEY"):
+                os.environ[f"{env_prefix}_API_KEY"] = os.environ["OPENAI_API_KEY"]
+            if not os.environ.get(f"{env_prefix}_BASE_URL") and os.environ.get("OPENAI_BASE_URL"):
+                os.environ[f"{env_prefix}_BASE_URL"] = os.environ["OPENAI_BASE_URL"]
         if not getattr(self.options, "model_api", None):
             self.options.model_api = "openai-completions"
         await super().run(augmented, environment, context)
