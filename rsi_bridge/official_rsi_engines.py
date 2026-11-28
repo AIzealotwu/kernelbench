@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -169,7 +170,7 @@ def rrsi_normalize_component_tag(declared: str, diff_text: str) -> str:
         clean = "prompt"
     if re.search(r"(\bMemory\(|\.remember\(|\.recall\(|_STATE_DIR|memory/|state/notes\.yaml)", diff_text):
         return "memory" if clean == "memory" else clean
-    if re.search(r"(skills/|SkillRegistry|skill_use|skill_catalog)", diff_text) and clean == "skill":
+    if re.search(r"(skills/rrsi-harness/skills/|\+\+\+ b/skills/(?!rrsi-harness/SKILL\.md)|SkillRegistry|skill_use|skill_catalog)", diff_text) and clean == "skill":
         return "skill"
     if re.search(r"(ToolRegistry|register_tool|tool_spec|CLIENT_TOOLS|tools/tools\.yaml)", diff_text) and clean == "client_tool":
         return "client_tool"
@@ -375,6 +376,8 @@ class LLMOptimizerClient:
                 return extract_json_object(content)
             except Exception as exc:
                 last_err = exc
+                if attempt < max_retries:
+                    time.sleep(min(2**attempt, 8))
         raise RuntimeError(f"LLMOptimizerClient failed after {max_retries} attempts on {self.model_spec}: {last_err}")
 
 
@@ -508,9 +511,12 @@ def run_skillopt_step(
 
     applied_rules: list[str] = []
     deleted_titles: list[str] = []
+    edits_summary: list[dict[str, str]] = []
     for idx, edit in enumerate(ranked_edits, start=1):
         op = str(edit.get("op") or "add").strip().lower()
         title = strip_task_identifiers_from_rule(str(edit.get("title") or f"Edit {idx}").strip(), all_task_slugs)
+        rationale = strip_task_identifiers_from_rule(str(edit.get("rationale") or "").strip(), all_task_slugs)
+        edits_summary.append({"op": op, "title": title, "rationale": rationale[:240]})
         if op == "delete":
             if title:
                 deleted_titles.append(title)
@@ -522,6 +528,9 @@ def run_skillopt_step(
             else:
                 applied_rules.append(f"### {title}\n{rule_md}")
 
+    def _norm_heading(line: str) -> str:
+        return re.sub(r"[^a-z0-9]+", " ", line.lstrip("#").lower()).strip()
+
     n_applied_ops = len(applied_rules) + len(deleted_titles)
     if applied_rules or deleted_titles:
         header_line = f"## SkillOpt Fast-Update Rules (Step {step_idx}, L_t={l_t})"
@@ -530,18 +539,20 @@ def run_skillopt_step(
             existing_body = existing_match.group(1).strip()
             existing_chunks = [c.strip() for c in re.split(r"(?=^### )", existing_body, flags=re.MULTILINE) if c.strip()]
             for del_title in deleted_titles:
-                del_norm = del_title.strip().lower()
+                del_norm = _norm_heading(del_title)
                 existing_chunks = [
                     c for c in existing_chunks
-                    if c.splitlines()[0].lstrip("#").strip().lower() != del_norm
-                    and del_norm not in c.splitlines()[0].lower()
+                    if _norm_heading(c.splitlines()[0]) != del_norm
+                    and del_norm not in _norm_heading(c.splitlines()[0])
                 ]
             for new_chunk in applied_rules:
-                new_heading = new_chunk.splitlines()[0].strip().lower()
+                new_heading = _norm_heading(new_chunk.splitlines()[0])
                 replaced = False
                 for i, old_chunk in enumerate(existing_chunks):
-                    old_heading = old_chunk.splitlines()[0].strip().lower()
-                    if old_heading == new_heading:
+                    old_heading = _norm_heading(old_chunk.splitlines()[0])
+                    if old_heading == new_heading or (
+                        new_heading and old_heading and (new_heading in old_heading or old_heading in new_heading)
+                    ):
                         existing_chunks[i] = new_chunk
                         replaced = True
                         break
@@ -597,6 +608,7 @@ def run_skillopt_step(
         "cosine_edit_budget_L_t": l_t,
         "n_ranked_edits_applied": n_applied_ops,
         "n_deletions_applied": len(deleted_titles),
+        "applied_edits_summary": edits_summary,
         "slow_meta_consolidated": slow_consolidated,
         "failure_count": len(failure_group),
         "success_count": len(success_group),

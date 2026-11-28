@@ -87,6 +87,14 @@ class TestOfficialRSIMethods(unittest.TestCase):
         # Structural tag with matching diff evidence is preserved
         self.assertEqual(rrsi_normalize_component_tag("memory", "+ Update state/notes.yaml with pitfall"), "memory")
         self.assertEqual(rrsi_normalize_component_tag("skill", "+ See skills/rrsi-harness/skills/tiling/SKILL.md"), "skill")
+        # Editing only root skills/rrsi-harness/SKILL.md prose must normalize to prompt (not skill)
+        self.assertEqual(
+            rrsi_normalize_component_tag(
+                "skill",
+                "--- a/skills/rrsi-harness/SKILL.md\n+++ b/skills/rrsi-harness/SKILL.md\n+ Check occupancy first.",
+            ),
+            "prompt",
+        )
         self.assertEqual(rrsi_normalize_component_tag("control_flow", "+ Always run kb-eval check before bench"), "control_flow")
 
     def test_rrsi_critic_anti_leakage_and_grader_gaming(self) -> None:
@@ -234,7 +242,7 @@ class TestOfficialRSIMethods(unittest.TestCase):
                 "success_reflection": "s",
                 "ranked_edits": [
                     {"op": "delete", "title": "Rule B", "rule_markdown": "", "rationale": "obsolete"},
-                    {"op": "replace", "title": "Rule A", "rule_markdown": "New rule A.", "rationale": "better"},
+                    {"op": "replace", "title": "Rule A:", "rule_markdown": "New rule A.", "rationale": "better"},
                     {"op": "add", "title": "Rule C", "rule_markdown": "Added rule C.", "rationale": "new"},
                 ],
                 "updated_meta_guidance": "updated meta",
@@ -260,10 +268,12 @@ class TestOfficialRSIMethods(unittest.TestCase):
                 allow_slow_update=False,
             )
             self.assertNotIn("Obsolete rule B.", cand_md)
+            self.assertNotIn("Old rule A.", cand_md)
             self.assertIn("New rule A.", cand_md)
             self.assertIn("Added rule C.", cand_md)
             self.assertIn("- Keep params.", cand_md)
             self.assertEqual(meta_info["n_deletions_applied"], 1)
+            self.assertEqual(len(meta_info["applied_edits_summary"]), 3)
             self.assertFalse(meta_info["slow_meta_consolidated"])
 
             slow_md, slow_info, slow_meta_g = run_skillopt_slow_update(
@@ -579,6 +589,25 @@ class TestOfficialRSIMethods(unittest.TestCase):
         self.assertIn("peak_gpu_util_pct", agg)
         self.assertIn("peak_vram_used_mb", agg)
         self.assertIn("max_kernel_peak_vram_mb", agg)
+        t_unpriced = TrialMeasurement(
+            task_slug="level1-019-relu",
+            reward=0.8,
+            score_100=80.0,
+            compiled=True,
+            correctness=True,
+            fast_0=1,
+            fast_1=1,
+            fast_2=0,
+            speedup_eager=1.2,
+            ref_eager_ms=2.0,
+            kernel_ms=1.6,
+            n_input_tokens=100,
+            n_output_tokens=20,
+            cost_usd=None,
+            wall_seconds=5.0,
+            trial_dir="/tmp/t_unpriced",
+        )
+        self.assertIsNone(aggregate_measurements([t_unpriced])["total_cost_usd"])
         vk_src = (REPO_ROOT / "harbor_kit" / "verify_kernel.py").read_text(encoding="utf-8")
         self.assertIn("kernel_peak_vram_mb", vk_src)
         self.assertIn("ref_peak_vram_mb", vk_src)

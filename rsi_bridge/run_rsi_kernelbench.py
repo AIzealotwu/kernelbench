@@ -112,7 +112,7 @@ class TrialMeasurement:
     kernel_ms: float
     n_input_tokens: int
     n_output_tokens: int
-    cost_usd: float
+    cost_usd: float | None
     wall_seconds: float
     trial_dir: str
     n_cache_tokens: int = 0
@@ -160,6 +160,8 @@ def aggregate_measurements(trials: list[TrialMeasurement]) -> dict[str, Any]:
     n = len(trials)
     speedups = [max(t.speedup_eager, 1e-4) for t in trials if t.correctness and t.speedup_eager > 0]
     geo_speedup = math.exp(sum(math.log(s) for s in speedups) / len(speedups)) if speedups else 0.0
+    priced_costs = [t.cost_usd for t in trials if t.cost_usd is not None]
+    total_cost: float | None = round(sum(priced_costs), 6) if priced_costs else None
     return {
         "n_tasks": n,
         "mean_reward": round(sum(t.reward for t in trials) / n, 6),
@@ -173,7 +175,8 @@ def aggregate_measurements(trials: list[TrialMeasurement]) -> dict[str, Any]:
         "total_output_tokens": sum(t.n_output_tokens for t in trials),
         "total_cache_tokens": sum(t.n_cache_tokens for t in trials),
         "total_llm_calls": sum(t.llm_calls for t in trials),
-        "total_cost_usd": round(sum(t.cost_usd for t in trials), 6),
+        "total_cost_usd": total_cost,
+        "cost_priced": all(t.cost_usd is not None for t in trials),
         "total_wall_seconds": round(sum(t.wall_seconds for t in trials), 2),
         "peak_gpu_util_pct": round(max((t.peak_gpu_util_pct for t in trials), default=0.0), 1),
         "peak_mem_util_pct": round(max((t.peak_mem_util_pct for t in trials), default=0.0), 1),
@@ -559,7 +562,7 @@ def run_harbor_trial(
         kernel_ms=float(kb_data.get("kernel_ms", 0.0)),
         n_input_tokens=int(agent_res.get("n_input_tokens") or 0),
         n_output_tokens=int(agent_res.get("n_output_tokens") or 0),
-        cost_usd=float(agent_res.get("cost_usd") or 0.0),
+        cost_usd=float(agent_res["cost_usd"]) if agent_res.get("cost_usd") is not None else None,
         wall_seconds=wall_sec,
         trial_dir=str(t_dir),
         n_cache_tokens=int(agent_res.get("n_cache_tokens") or 0),
@@ -819,7 +822,9 @@ def _compute_rfc0002_phase_summary(
         pass_at_k = 0.0
 
     # Per RFC-0002, summary cost/duration/tokens are single-experiment means across attempts
-    att_costs = [sum(t.cost_usd for t in att) for att in attempts_trials]
+    # Keep cost=None (null) if any attempt has unpriced usage
+    all_priced = all(t.cost_usd is not None for att in attempts_trials for t in att) and bool(attempts_trials)
+    att_costs = [sum(float(t.cost_usd or 0.0) for t in att) for att in attempts_trials]
     att_dur_ms = [sum(t.wall_seconds * 1000.0 for t in att) for att in attempts_trials]
     att_in_tok = [sum(t.n_input_tokens for t in att) for att in attempts_trials]
     att_cache_tok = [sum(t.n_cache_tokens for t in att) for att in attempts_trials]
@@ -831,7 +836,7 @@ def _compute_rfc0002_phase_summary(
         "score_std": score_std,
         "pass@k": pass_at_k,
         "n_attempt": n_attempt,
-        "cost": round(sum(att_costs) / max(n_attempt, 1), 6),
+        "cost": round(sum(att_costs) / max(n_attempt, 1), 6) if all_priced else None,
         "duration_ms": round(sum(att_dur_ms) / max(n_attempt, 1), 2),
         "n_input_tokens": round(sum(att_in_tok) / max(n_attempt, 1), 2) if n_attempt > 1 else int(att_in_tok[0] if att_in_tok else 0),
         "n_cache_tokens": round(sum(att_cache_tok) / max(n_attempt, 1), 2) if n_attempt > 1 else int(att_cache_tok[0] if att_cache_tok else 0),
@@ -853,7 +858,7 @@ def _build_rfc0002_attempt_rows(
             "source": [{"benchmark_id": benchmark_id, "task_id": t.task_slug}],
             "time": phase_time,
             "score": round(float(t.score_100), 2),
-            "cost": round(float(t.cost_usd), 6),
+            "cost": round(float(t.cost_usd), 6) if t.cost_usd is not None else None,
             "duration_ms": round(float(t.wall_seconds) * 1000.0, 2),
             "n_input_tokens": int(t.n_input_tokens),
             "n_cache_tokens": int(t.n_cache_tokens),
@@ -949,23 +954,30 @@ def export_rfc0002_bundle(
                 kernel_ms=float(it.get("kernel_ms", 0.0)),
                 n_input_tokens=int(it.get("n_input_tokens", 0)),
                 n_output_tokens=int(it.get("n_output_tokens", 0)),
-                cost_usd=float(it.get("cost_usd", 0.0)),
+                cost_usd=float(it["cost_usd"]) if it.get("cost_usd") is not None else None,
                 wall_seconds=float(it.get("wall_seconds", 0.0)),
                 trial_dir=str(it.get("trial_dir", "")),
                 n_cache_tokens=int(it.get("n_cache_tokens", 0)),
                 llm_calls=int(it.get("llm_calls", 0)),
                 error=it.get("error"),
+                ref_peak_vram_mb=float(it.get("ref_peak_vram_mb", 0.0)),
+                kernel_peak_vram_mb=float(it.get("kernel_peak_vram_mb", 0.0)),
+                peak_gpu_util_pct=float(it.get("peak_gpu_util_pct", 0.0)),
+                mean_gpu_util_pct=float(it.get("mean_gpu_util_pct", 0.0)),
+                peak_mem_util_pct=float(it.get("peak_mem_util_pct", 0.0)),
+                peak_vram_used_mb=float(it.get("peak_vram_used_mb", 0.0)),
             )
             for it in raw_tasks
         ]
+        phase_time = str(st.get("completed_at_utc") or now_utc)
         if trials_obj:
             summary_obj = _compute_rfc0002_phase_summary(
                 [trials_obj],
-                now_utc,
+                phase_time,
                 summary_text=f"Step {st.get('step')} ({st.get('version')}, accepted={st.get('accepted')})",
             )
             (phase_dir / "summary.yaml").write_text(_dump_yaml(summary_obj), encoding="utf-8")
-            attempt_rows = _build_rfc0002_attempt_rows(trials_obj, train_benchmark_id, now_utc)
+            attempt_rows = _build_rfc0002_attempt_rows(trials_obj, train_benchmark_id, phase_time)
             (phase_dir / "attempt-1.yaml").write_text(_dump_yaml(attempt_rows), encoding="utf-8")
 
     # Always write test/ phase per RFC-0002
@@ -1263,6 +1275,7 @@ def main() -> int:
                         "candidate_version": cand_version,
                         "candidate_mean_reward": cand_agg["mean_reward"],
                         "incumbent_mean_reward": best_train_agg["mean_reward"],
+                        "edits_summary": step_meta.get("applied_edits_summary") or [],
                         "step_meta": step_meta,
                     }
                 )
@@ -1271,6 +1284,7 @@ def main() -> int:
                 {
                     "step": r,
                     "version": cand_version,
+                    "completed_at_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "measurement_role": "selection",
                     "curve_kind": "benchmark_score",
                     "accepted": accepted,

@@ -208,6 +208,7 @@ class RSIStateMixin:
                 "mkdir -p /root/.agents/skills /root/.claude /logs/agent && "
                 "cp -f /workspace/AGENTS.md /root/.claude/CLAUDE.md 2>/dev/null || true && "
                 "if [ -d /opt/rsi-state/skills ]; then cp -r /opt/rsi-state/skills/* /root/.agents/skills/ 2>/dev/null || true; fi && "
+                "find /opt/rsi-state/skills /root/.agents/skills -type f -name '*.sh' -exec chmod +x {} + 2>/dev/null || true && "
                 "printf '%s\\n' 'injected_files:' > /logs/agent/rsi-state-manifest.txt && "
                 "find /opt/rsi-state -type f >> /logs/agent/rsi-state-manifest.txt 2>/dev/null || true"
             ),

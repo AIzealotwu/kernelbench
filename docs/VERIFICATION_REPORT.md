@@ -46,6 +46,9 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
 | **Exp 5** | `skilladam` | `claude-code` (`ClaudeCodeAgent` `2.1.332`) | Level 1 (`inplace_self_evolve`) | `0.00` $\rightarrow$ **`75.25`** (`+75.25`, Accepted) | `0.00x` $\rightarrow$ **`1.0139x`** (`9.50 ms` $\rightarrow$ `9.37 ms`) | **`75.25`** (`v1` Accepted) | `12,789` / `17,357` |
 | **Exp 6** | `rrsi` | `pi` (`PiAgent` `0.74.2`) | Level 1 (`inplace_self_evolve`) | `100.00` (`H_0`) vs `100.00` (`v1`, Cost-Rejected by Alg. 2) | **`16.3462x`** (`10.20 ms` $\rightarrow$ `0.624 ms`) | **`100.00`** (`H_0` Retained) | `11,325` / `32,920` |
 | **Exp 7** | `skillopt` | `penguin` (`PenguinAgent` `0.2.20`) | Level 1 (`split_train_test`, `r=2`, 2 Train / 1 Test) | `74.81` (`v0`) $\rightarrow$ **`75.40`** (`v1`, Accepted) $\rightarrow$ `75.36` (`v2`) / `75.03` (`v2_slow`) | `0.9896x` $\rightarrow$ **`1.0220x`** (`v1`) | `94.64` $\rightarrow$ `0.00` (`level1-025-swish` `v1` static `pass` check; Train `v1` Frozen) | `23,938` / `5,607` |
+| **Exp 8** | `skilladam` | `codex` (`CodexAgent` `0.172.0`) | Level 2 (`split_train_test`, `r=2`, 2 Train / 1 Test, `12m`) | `33.68` (`no-skill`) $\rightarrow$ `61.52` (`v0`) $\rightarrow$ **`62.89`** (`v1`, Accepted) $\rightarrow$ `29.05` (`v2`) | Test `0.8603x` $\rightarrow$ **`7.4054x`** | `72.39` $\rightarrow$ **`100.00`** (**`+27.61`**, `level2-009`) | `52,277` / `35,951` |
+| **Exp 9** | `rrsi` | `dsh` (`dsh_agent:DSHAgent`) | Level 1 (`split_train_test`, `r=2`, `calib=2`, 2 Train / 1 Test) | **`83.17`** (`H_0`) vs `75.27` (`v1`) / `75.39` (`v2`, Cost-Rejected) | **`1.4687x`** (`H_0`) | `75.25` $\rightarrow$ **`75.27`** (`+0.02`, `H_0` Retained) | `18,810` / `20,335` |
+| **Exp 10** | `skillopt` | `pi` (`PiAgent` `0.74.2`) | Level 2 (`inplace_self_evolve`, `level2-rep-train`) | `0.00` (`v0`) $\rightarrow$ **`94.47`** (`v1`, Accepted) | `0.00x` $\rightarrow$ **`2.4312x`** | **`94.47`** (**`+94.47`**, `v1` Accepted) | `3,109` / `5,926` |
 
 ---
 
@@ -261,3 +264,68 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
   4. **Held-Out Test Evaluation (`level1-025-swish`)**:
      - **Baseline (`v0`)**: `ref_eager_ms=23.5 ms` $\rightarrow$ `kernel_ms=9.60 ms` (**`2.4479x` speedup**), `reward=0.946429` (**`94.64`**).
      - **Final (`v1`)**: `score_100=0.00` because `/workspace/model_new.py` triggered the verifier's static inheritance check (`Contains 'pass' statement (inheritance bypass)`), highlighting why `kb-eval` and `/tests/verify_kernel.py` static checks must share identical rules.
+
+---
+
+### 3.8 Experiment 8: `SkillAdam` × `Codex` (`0.172.0`) · Level 2 Multi-Task & Multi-Round (`rounds=2`, `12m`)
+
+- **Command**:
+  ```bash
+  python3 rsi_bridge/run_rsi_kernelbench.py \
+    --method skilladam --harness codex --model penguin-go/deepseek-flash \
+    --level 2 --train-tasks level2-001-conv2d-relu-biasadd level2-004-conv2d-mish-mish \
+    --test-tasks level2-009-matmul-subtract-multiply-relu \
+    --rounds 2 --run-timeout 12m --max-turns 14 --gpus 0 \
+    --output-dir jobs/exp8_skilladam_l2_codex_r2_v2
+  ```
+- **Step-by-Step Telemetry** (`started_at_utc=2026-11-28T10:40:03Z`, `total_experiment_wall_seconds=7389.4s`):
+  1. **Stage 0 (`no-skill`) $\rightarrow$ `v0` (`Initial Skill`)**:
+     - `no-skill`: `33.68` (`0.00` on `level2-001`, `67.36` on `level2-004`; peak GPU `100%`, peak VRAM `14,173 MiB`).
+     - `v0`: **`61.52`** (`60.58` + `62.45`, **`+27.84`** over no-skill; `kernel_peak_vram_mb=3,040.69 MB`).
+  2. **Round 1 (`v1`) & Round 2 (`v2`)**:
+     - `v1`: **`62.89`** (`65.67` + `60.11`, **Accepted**, `batch_variance=0.002767`).
+     - `v2`: `29.05` (`58.09` + `0.00`, Rejected, `batch_variance=0.137953`); **`v1`** retained as frozen state.
+  3. **Held-Out Test (`level2-009-matmul-subtract-multiply-relu`)**:
+     - **Baseline (`no-skill`)**: `72.39` (`0.8603x` speedup, `830.47s`, peak VRAM `1,539 MiB`).
+     - **Final (`v1` Frozen Skill)**: **`100.00`** (**`7.4054x` speedup**, **`+27.61`**, `440.88s`, peak GPU `99%`, `kernel_peak_vram_mb=553.16 MB`).
+
+---
+
+### 3.9 Experiment 9: `RRSI` × `DSH` · Level 1 Multi-Task, Repeated Calibration & Multi-Round (`rounds=2`, `calib=2`)
+
+- **Command**:
+  ```bash
+  python3 rsi_bridge/run_rsi_kernelbench.py \
+    --method rrsi --harness dsh --model penguin-go/deepseek-flash \
+    --level 1 --train-tasks level1-019-relu level1-026-gelu \
+    --test-tasks level1-020-leakyrelu \
+    --rounds 2 --calibration-runs 2 --run-timeout 15m --max-turns 14 --gpus 0 \
+    --output-dir jobs/exp9_rrsi_l1_dsh_r2
+  ```
+- **Step-by-Step Telemetry** (`started_at_utc=2026-11-28T12:43:13Z`, `total_experiment_wall_seconds=6642.09s`):
+  1. **Step 0 (`H_0` + Repeated Noise Calibration)**:
+     - `H_0` Train Mean: **`83.17`** (`1.4687x` geo speedup; `90.97` on `level1-019-relu`, `75.37` on `level1-026-gelu`; `dsh` prompt-cache hit `95.8%`).
+     - Repeated Calibration (`calib_runs=2`): `method="repeated_evaluations"`, `evaluation_means=[0.831673, 0.75203]`, `sd_null=0.079643`, `delta=0.159287`.
+  2. **Round 1 (`v1`) & Round 2 (`v2`)**:
+     - `v1` (`75.27`, `delta_C=+0.4095`) and `v2` (`75.39`, `delta_C=+0.2164`, triggered under `sigma_t=1` exploration) were both cost-rejected inside the noise band by Algorithm 2, retaining **`H_0` (`v0`)**.
+  3. **Held-Out Test (`level1-020-leakyrelu`)**:
+     - **Baseline (`H_0`)**: `75.25` (`1.0139x`) $\rightarrow$ **Final (`v0`)**: `75.27` (`1.015x`, `+0.02`; peak GPU `100%`, peak VRAM `39,415 MiB` / `18,935 MiB`, `kernel_peak_vram_mb=12,288.0 MB`).
+
+---
+
+### 3.10 Experiment 10: `SkillOpt` × `Pi Coding Agent` (`0.74.2`) · Level 2 Benchmark Resolver (`level2-rep-train`)
+
+- **Command**:
+  ```bash
+  python3 rsi_bridge/run_rsi_kernelbench.py \
+    --method skillopt --harness pi --model penguin-go/deepseek-flash \
+    --train-benchmark penguinharness-benchmark-kernelbench-level2-rep-train \
+    --max-train-tasks 1 --regime inplace_self_evolve \
+    --rounds 1 --run-timeout 15m --max-turns 14 --gpus 0 \
+    --output-dir jobs/exp10_skillopt_l2_pi
+  ```
+- **Step-by-Step Telemetry** (`started_at_utc=2026-11-28T14:33:55Z`, `total_experiment_wall_seconds=2065.79s`):
+  1. **Step 0 (`v0` Baseline on `level2-002-convtranspose2d-biasadd-clamp-scaling-clamp-divide`)**:
+     - `score_100=0.00` (`991.45s`, peak GPU `100%`, peak VRAM `24,057 MiB`).
+  2. **Step 1 (`v1` Evolved Skill)**:
+     - **`score_100=94.47`** (**`2.4312x` speedup**, **`+94.47`**, `1,041.96s`, peak GPU `100%`, peak VRAM `8,705 MiB`, `kernel_peak_vram_mb=2,560.28 MB`, **Accepted**), validating `--train-benchmark` resolution and RFC-0002 export.
