@@ -19,6 +19,7 @@ agents:
       penguin_version: "0.2.20"
       run_timeout: 25m
       max_turns: 100
+      time_budget_note: "Your run is stopped after 25m of wall-clock time (or 100 turns); whatever /workspace/model_new.py holds at that point is graded. Write a first complete answer early and refine it."
 datasets:
   - path: penguinharness-benchmark-kernelbench-level2-train/tasks
     task_names:

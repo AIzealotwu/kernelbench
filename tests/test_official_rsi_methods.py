@@ -420,6 +420,10 @@ class TestOfficialRSIMethods(unittest.TestCase):
         self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
         self.assertIn("run_timeout: 15m", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
         self.assertIn("run_timeout: 25m", render_job_yaml("penguinharness-benchmark-kernelbench-level2", ["t1"], level=2))
+        self.assertIn("time_budget_note:", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
+        sample_inst = (REPO_ROOT / "canonical_tasks" / "level1-001-square-matrix-multiplication" / "instruction.md").read_text(encoding="utf-8")
+        self.assertNotIn("Execution & Workflow Discipline", sample_inst)
+        self.assertNotIn("/opt/kernelbench/", sample_inst)
 
         # 3. Export RFC-0001 packages/ into a temp dir and verify structure matches PenguinHarness build-benchmarks.mjs
         with tempfile.TemporaryDirectory() as tmp:

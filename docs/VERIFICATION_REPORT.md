@@ -49,6 +49,7 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
 | **Exp 8** | `skilladam` | `codex` (`CodexAgent` `0.172.0`) | Level 2 (`split_train_test`, `r=2`, 2 Train / 1 Test, `12m`) | `33.68` (`no-skill`) $\rightarrow$ `61.52` (`v0`) $\rightarrow$ **`62.89`** (`v1`, Accepted) $\rightarrow$ `29.05` (`v2`) | Test `0.8603x` $\rightarrow$ **`7.4054x`** | `72.39` $\rightarrow$ **`100.00`** (**`+27.61`**, `level2-009`) | `52,277` / `35,951` |
 | **Exp 9** | `rrsi` | `dsh` (`dsh_agent:DSHAgent`) | Level 1 (`split_train_test`, `r=2`, `calib=2`, 2 Train / 1 Test) | **`83.17`** (`H_0`) vs `75.27` (`v1`) / `75.39` (`v2`, Cost-Rejected) | **`1.4687x`** (`H_0`) | `75.25` $\rightarrow$ **`75.27`** (`+0.02`, `H_0` Retained) | `18,810` / `20,335` |
 | **Exp 10** | `skillopt` | `pi` (`PiAgent` `0.74.2`) | Level 2 (`inplace_self_evolve`, `level2-rep-train`) | `0.00` (`v0`) $\rightarrow$ **`94.47`** (`v1`, Accepted) | `0.00x` $\rightarrow$ **`2.4312x`** | **`94.47`** (**`+94.47`**, `v1` Accepted) | `3,109` / `5,926` |
+| **Exp 11** | `@penguinharness/skillopt-rsi-toolkit` (`0.2.19-rc.1`, native plugin) | `penguin` (`PenguinAgent` `0.2.20`) | Level 1 (`level1-rep-train` $\rightarrow$ `level1-rep-test`) | `0.00` (`v0`/`v1`) $\rightarrow$ **`74.55`** (`v2`, Accepted) | Test `16.26x` (`baseline`) / `10.10x` (`final`) | `100.00` $\rightarrow$ **`100.00`** (`scoreboard.yaml` verified) | Native Penguin Controller |
 
 ---
 
@@ -329,3 +330,17 @@ All experiments below were executed end-to-end on the `NVIDIA A100-SXM4-40GB` GP
      - `score_100=0.00` (`991.45s`, peak GPU `100%`, peak VRAM `24,057 MiB`).
   2. **Step 1 (`v1` Evolved Skill)**:
      - **`score_100=94.47`** (**`2.4312x` speedup**, **`+94.47`**, `1,041.96s`, peak GPU `100%`, peak VRAM `8,705 MiB`, `kernel_peak_vram_mb=2,560.28 MB`, **Accepted**), validating `--train-benchmark` resolution and RFC-0002 export.
+
+---
+
+### 3.11 Experiment 11: Official PenguinHarness Plugin (`@penguinharness/skillopt-rsi-toolkit` `0.2.19-rc.1`) · Native Server Verification
+
+Executed directly inside an isolated PenguinHarness `v0.2.20` server (`penguin plugin install @penguinharness/skillopt-rsi-toolkit`) with RFC-0001 packages staged in `system_agent/app/data/benchmark/` and `kb_target` as the target Agent (`max_turns=14`, `run_timeout=15m`, `-n 1`):
+1. **Step 0 (`v0`) & Step 1 (`v1`)**: Both ended at `max_turns=14` (`0.00`) with `Candidate file not found at /workspace/model_new.py` because without `time_budget_note` the agent spent turns inspecting `/opt/kernelbench/` internals and `/tmp` scripts.
+2. **Official SkillOpt Reflection (`v2`, Accepted)**: Diagnosed the exact failure mode from the real traces and added three rules (*produce a candidate before optimizing*, *keep turn-budget checkpoints*, *use `kb-eval` as documented without reverse-engineering `/opt`*). Re-evaluation (`s1r-cand-v2`) jumped from **`0.00` $\rightarrow$ `74.55`** (`+74.55`, **Accepted**).
+3. **Held-Out Test (`CASE-005-level1-040-layernorm`) & `scoreboard.yaml`**:
+   - **`baseline`**: `score=100.00`, `16.26x` speedup, `cost=$0.028449`, `duration_ms=310975`.
+   - **`final` (`v2026.11.28.3`)**: `score=100.00`, `10.10x` speedup, `cost=$0.014694`, `duration_ms=389389` (both entries written to `scoreboard.yaml`).
+4. **Repository Fixes Applied Directly From Exp 11 Findings**:
+   - Preserved neutral `instruction.md` across all 250 tasks (without baking RSI-discoverable strategies such as scratchpad avoidance or `/opt/` rules into the baseline prompt).
+   - Added a neutral Sec D-style `time_budget_note` to `job.yaml` and `statement/README.md` alongside the calibrated `max_turns: 100` (`15m` L1 / `25m` L2-L3).

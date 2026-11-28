@@ -112,6 +112,11 @@ timeout_sec = 600.0
 def render_job_yaml(bench_id: str, task_slugs: List[str], level: int = 2) -> str:
     tasks_yaml = "\n".join(f"      - {s}" for s in task_slugs)
     harbor_timeout_sec, _, run_timeout_str = level_budget_spec(level)
+    budget_note = (
+        f"Your run is stopped after {run_timeout_str} of wall-clock time (or 100 turns); "
+        "whatever /workspace/model_new.py holds at that point is graded. "
+        "Write a first complete answer early and refine it."
+    )
     return f"""# Harbor job config: {bench_id} (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
 # Run from the repository root with the model configured in PenguinHarness (see README.md):
 #   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
@@ -133,6 +138,7 @@ agents:
       penguin_version: "0.2.20"
       run_timeout: {run_timeout_str}
       max_turns: 100
+      time_budget_note: "{budget_note}"
 datasets:
   - path: {bench_id}/tasks
     task_names:
@@ -409,6 +415,7 @@ uvx --from harbor==0.23.0 harbor run -p {bench_id}/tasks -i {task_slug} \\
   -a penguin_agent:PenguinAgent -m <provider>/<model_id> \\
   --ak thinking=<level> --ak penguin_version=<penguin version> \\
   --ak run_timeout={run_timeout_str} --ak max_turns=100 \\
+  --ak time_budget_note="Your run is stopped after {run_timeout_str} of wall-clock time (or 100 turns); whatever /workspace/model_new.py holds at that point is graded. Write a first complete answer early and refine it." \\
   --extra-docker-compose docker/gpu-compose.yaml \\
   --agent-setup-timeout-multiplier 2.5 -k 1 -n 1 --job-name <job name> -o <jobs dir> -y
 ```
@@ -551,6 +558,13 @@ def main() -> int:
                         encoding="utf-8",
                     )
                     if env_dir.is_dir():
+                        model_py = env_dir / "model.py"
+                        if model_py.is_file():
+                            ref_code = model_py.read_text(encoding="utf-8")
+                            (t_dir / "instruction.md").write_text(
+                                render_instruction(p.task_slug, lvl, p.problem_id, p.family, ref_code),
+                                encoding="utf-8",
+                            )
                         (env_dir / "Dockerfile").write_text(
                             "FROM kernelbench-harbor:cuda12.4-a100\n"
                             f"ENV KB_LEVEL={lvl}\n"
