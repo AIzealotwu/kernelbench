@@ -44,30 +44,32 @@ def main() -> int:
     )
     parser.add_argument(
         "--split-mode",
-        default="all_standard",
+        default=None,
         choices=["all_standard", "full_no_split", "rep35_no_split", "rep35_train_rest_test", "stratified", "custom_json"],
+        help="Optional split mode to re-materialize benchmark directories from canonical_tasks/",
     )
     args, extra = parser.parse_known_args()
 
     data_dir = Path(args.output_data_dir).resolve()
     canonical_dir = data_dir / "canonical_tasks"
 
-    if args.kernelbench_repo and (Path(args.kernelbench_repo) / "KernelBench").is_dir():
+    if args.split_mode is not None or (args.kernelbench_repo and (Path(args.kernelbench_repo) / "KernelBench").is_dir()):
         import prepare_harbor_tasks  # type: ignore
 
-        pkg_dir = args.output_packages_dir or str(data_dir / "_packages_staging")
-        sys.argv = [
+        kb_repo = args.kernelbench_repo or str(data_dir)
+        cmd_argv = [
             sys.argv[0],
             "--kernelbench-repo",
-            args.kernelbench_repo,
+            kb_repo,
             "--output-data-dir",
             str(data_dir),
-            "--output-packages-dir",
-            pkg_dir,
             "--split-mode",
-            args.split_mode,
+            args.split_mode or "all_standard",
             *extra,
         ]
+        if args.output_packages_dir:
+            cmd_argv.extend(["--output-packages-dir", args.output_packages_dir])
+        sys.argv = cmd_argv
         return prepare_harbor_tasks.main()
 
     # Verify already-vendored canonical tasks and split directories

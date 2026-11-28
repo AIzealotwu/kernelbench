@@ -307,7 +307,13 @@ uv run rsi_bridge/run_rsi_kernelbench.py \\
   --level 1 --split-mode rep35_no_split --regime inplace_self_evolve \\
   --rounds 3 --output-dir jobs/rsi_l1_rep_inplace
 
-# Regime B: Stratified Train/Test split (configurable --train-ratio, deterministic or seeded)
+# Regime B (1): Official 35 Representative as Train -> Remaining 215 as Held-Out Test (rep35_train_rest_test)
+uv run rsi_bridge/run_rsi_kernelbench.py \\
+  --method skillopt --harness penguin --model penguin-go/deepseek-flash \\
+  --level 1 --split-mode rep35_train_rest_test --regime split_train_test \\
+  --rounds 3 --output-dir jobs/rsi_l1_rep35_train_rest_test
+
+# Regime B (2): Stratified Train/Test split (configurable --train-ratio, deterministic or seeded)
 uv run rsi_bridge/run_rsi_kernelbench.py \\
   --method rrsi --harness penguin --model penguin-go/deepseek-flash \\
   --level 2 --split-mode stratified --base-pool full --train-ratio 0.2 --sampling deterministic \\
@@ -321,7 +327,7 @@ def materialize_benchmark_split(
     prob_dicts: List[Dict[str, object]],
     canonical_dir: Path,
     output_data_dir: Path,
-    output_packages_dir: Path,
+    output_packages_dir: Optional[Path],
     data_repo_url: str,
     data_commit_sha: str,
     adapter_commit_sha: str,
@@ -329,11 +335,16 @@ def materialize_benchmark_split(
 ) -> str:
     bench_id = f"penguinharness-benchmark-kernelbench-{split_key}"
     data_split_dir = output_data_dir / bench_id
-    pkg_split_dir = output_packages_dir / bench_id
+    pkg_split_dir = (output_packages_dir / bench_id) if output_packages_dir else None
     tasks_dir = data_split_dir / "tasks"
 
+    if tasks_dir.exists():
+        shutil.rmtree(tasks_dir)
     tasks_dir.mkdir(parents=True, exist_ok=True)
-    pkg_split_dir.mkdir(parents=True, exist_ok=True)
+    if pkg_split_dir:
+        if pkg_split_dir.exists():
+            shutil.rmtree(pkg_split_dir)
+        pkg_split_dir.mkdir(parents=True, exist_ok=True)
 
     task_slugs: List[str] = []
     for idx, p in enumerate(prob_dicts, start=1):
@@ -347,6 +358,8 @@ def materialize_benchmark_split(
         dst_task_dir = tasks_dir / task_slug
         shutil.copytree(src_task_dir, dst_task_dir, dirs_exist_ok=True)
 
+        if not pkg_split_dir:
+            continue
         case_id = f"CASE-{idx:03d}-{task_slug}"
         case_dir = pkg_split_dir / case_id
         (case_dir / "statement").mkdir(parents=True, exist_ok=True)
@@ -424,7 +437,8 @@ references = [
 name = "Prism-Shadow"
 homepage = "https://github.com/Prism-Shadow"
 """
-    (pkg_split_dir / "benchmark_config.toml").write_text(bench_cfg, encoding="utf-8")
+    if pkg_split_dir:
+        (pkg_split_dir / "benchmark_config.toml").write_text(bench_cfg, encoding="utf-8")
     (data_split_dir / "job.yaml").write_text(render_job_yaml(bench_id, task_slugs), encoding="utf-8")
     (data_split_dir / "README.md").write_text(
         f"# {bench_id}\n\nContains {len(task_slugs)} GPU kernel optimization tasks for Harbor.\n",
@@ -439,9 +453,9 @@ homepage = "https://github.com/Prism-Shadow"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate KernelBench Harbor tasks and flexible level-separated splits")
-    parser.add_argument("--kernelbench-repo", required=True, help="Path to upstream ScalingIntelligence/KernelBench")
+    parser.add_argument("--kernelbench-repo", default=".", help="Path to upstream ScalingIntelligence/KernelBench (or current repo if canonical_tasks/ exists)")
     parser.add_argument("--output-data-dir", required=True, help="Output directory for Harbor task data repo")
-    parser.add_argument("--output-packages-dir", required=True, help="Output directory for RFC-0001 packages/")
+    parser.add_argument("--output-packages-dir", default=None, help="Optional output directory for RFC-0001 packages/")
     parser.add_argument(
         "--split-mode",
         choices=[
@@ -474,12 +488,16 @@ def main() -> int:
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     output_data_dir = Path(args.output_data_dir)
-    output_packages_dir = Path(args.output_packages_dir)
+    output_packages_dir = Path(args.output_packages_dir) if args.output_packages_dir else None
     canonical_dir = output_data_dir / "canonical_tasks"
 
     catalog = discover_catalog(kb_repo, levels=levels)
-    total_canonical = build_canonical_task_pool(kb_root, canonical_dir, verifier_src, catalog)
-    print(f"[prepare_harbor_tasks] Built {total_canonical} canonical Harbor tasks in {canonical_dir}")
+    if kb_root.exists():
+        total_canonical = build_canonical_task_pool(kb_root, canonical_dir, verifier_src, catalog)
+        print(f"[prepare_harbor_tasks] Built {total_canonical} canonical Harbor tasks in {canonical_dir}")
+    else:
+        total_canonical = sum(1 for p in canonical_dir.iterdir() if p.is_dir()) if canonical_dir.is_dir() else 0
+        print(f"[prepare_harbor_tasks] Reusing {total_canonical} vendored canonical Harbor tasks in {canonical_dir}")
 
     splits_dir = Path(args.splits_dir)
     splits_dir.mkdir(parents=True, exist_ok=True)
@@ -566,14 +584,16 @@ def main() -> int:
             )
             created_benchmarks.append((bench_id, len(prob_dicts)))
 
-    (output_data_dir / "README.md").write_text(
-        render_data_repo_readme(args.adapter_commit_sha, args.data_commit_sha),
-        encoding="utf-8",
-    )
-    (output_data_dir / "SOURCE.md").write_text(
-        "Adapted from https://github.com/ScalingIntelligence/KernelBench (MIT License).\n",
-        encoding="utf-8",
-    )
+    if not (output_data_dir / "README.md").exists():
+        (output_data_dir / "README.md").write_text(
+            render_data_repo_readme(args.adapter_commit_sha, args.data_commit_sha),
+            encoding="utf-8",
+        )
+    if not (output_data_dir / "SOURCE.md").exists():
+        (output_data_dir / "SOURCE.md").write_text(
+            "Adapted from https://github.com/ScalingIntelligence/KernelBench (MIT License).\n",
+            encoding="utf-8",
+        )
     summary_lines = [f"- `{b}` ({n} tasks)" for b, n in created_benchmarks]
     print("[prepare_harbor_tasks] Materialized benchmarks:\n" + "\n".join(summary_lines))
     return 0

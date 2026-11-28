@@ -34,16 +34,42 @@ Each package ID has a corresponding directory at the root of this repository con
 | [`penguinharness-benchmark-kernelbench-level2-rep-train`](penguinharness-benchmark-kernelbench-level2-rep-train/README.md) | [`penguinharness-benchmark-kernelbench-level2-rep-test`](penguinharness-benchmark-kernelbench-level2-rep-test/README.md) | Level 2 | 4 / 4 | Official representative stratified `50:50` |
 | [`penguinharness-benchmark-kernelbench-level3-rep-train`](penguinharness-benchmark-kernelbench-level3-rep-train/README.md) | [`penguinharness-benchmark-kernelbench-level3-rep-test`](penguinharness-benchmark-kernelbench-level3-rep-test/README.md) | Level 3 | 4 / 5 | Official representative stratified `50:50` |
 
-Additional split manifests (`20:80`, `80:20`, and `rep35_train_rest_test` where the 35 official representative tasks serve as Train and the remaining 215 serve as Test) are provided under [`splits/`](splits/).
+---
+
+## Data Split Modes & 7 Bundled Split Manifests (`splits/`)
+
+Beyond the 18 pre-materialized Harbor directories above, all 250 tasks reside in [`canonical_tasks/`](canonical_tasks/) and can be dynamically partitioned via [`harbor_kit/split_manager.py`](harbor_kit/split_manager.py) or `--split-mode` in `rsi_bridge/run_rsi_kernelbench.py`. Seven standard manifests are bundled in [`splits/`](splits/):
+
+| Split Manifest (`splits/`) | `--split-mode` | Regime | Base Pool | Level 1 (Train / Test) | Level 2 (Train / Test) | Level 3 (Train / Test) | Description & Use Case |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| [`full_no_split.json`](splits/full_no_split.json) | `full_no_split` | `no_split` | `full` (250) | 100 | 100 | 50 | Full 250-problem evaluation or in-place self-evolution (`inplace_self_evolve`) |
+| [`rep35_no_split.json`](splits/rep35_no_split.json) | `rep35_no_split` | `no_split` | `rep35` (35) | 18 | 8 | 9 | Official 35 representative problems (`ScalingIntelligence/KernelBench`) without train/test split |
+| [`rep35_train_rest_test.json`](splits/rep35_train_rest_test.json) | **`rep35_train_rest_test`** | `train_test` | `full` (250) | **18 / 82** | **8 / 92** | **9 / 41** | **Official 35 representative problems as Train, remaining 215 problems as held-out Test** — ideal for evolving on the compact official subset and testing broad out-of-distribution generalization |
+| [`stratified_full_det.json`](splits/stratified_full_det.json) | `stratified` (`--train-ratio 0.5`) | `train_test` | `full` (250) | 50 / 50 | 50 / 50 | 25 / 25 | Operator-family stratified `50:50` deterministic split across all 250 problems |
+| [`stratified_full_20_80_det.json`](splits/stratified_full_20_80_det.json) | `stratified` (`--train-ratio 0.2`) | `train_test` | `full` (250) | 20 / 80 | 20 / 80 | 10 / 40 | Operator-family stratified `20:80` deterministic split (low-resource training, large held-out test) |
+| [`stratified_full_80_20_det.json`](splits/stratified_full_80_20_det.json) | `stratified` (`--train-ratio 0.8`) | `train_test` | `full` (250) | 80 / 20 | 80 / 20 | 40 / 10 | Operator-family stratified `80:20` deterministic split (large training pool, compact held-out test) |
+| [`stratified_rep35_det.json`](splits/stratified_rep35_det.json) | `stratified` (`--base-pool rep35 --train-ratio 0.5`) | `train_test` | `rep35` (35) | 9 / 9 | 4 / 4 | 4 / 5 | Operator-family stratified `50:50` split within the 35 official representative problems |
+
+In addition to `deterministic` (Bresenham even-spacing within each operator family), `--split-mode stratified` supports `--sampling seeded --seed <INT>` for reproducible multi-seed random splits within each operator family, and `--split-mode custom_json --custom-split <path.json>` for user-defined partitions.
 
 ---
 
 ## Prepare & Verify Tasks (`uv`)
 
-All 250 canonical tasks and 18 benchmark directories are committed and ready to run. To verify the task catalog or regenerate custom splits with [`uv`](https://docs.astral.sh/uv/):
+All 250 canonical tasks and 18 benchmark directories are committed and ready to run. To verify the task catalog or re-materialize benchmark directories for any split mode (`rep35_train_rest_test`, `20:80`, `80:20`, or custom splits) directly from `canonical_tasks/` with [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
+# Verify all 250 canonical tasks, 18 benchmark directories, and 7 split manifests
 uv run prepare.py
+
+# Re-materialize level{1,2,3}-{train,test} using Official 35 Representative as Train and remaining 215 as Test
+uv run prepare.py --split-mode rep35_train_rest_test
+
+# Re-materialize level{1,2,3}-{train,test} with 20:80 operator-family stratified split
+uv run prepare.py --split-mode stratified --base-pool full --train-ratio 0.2
+
+# Restore default 18 benchmark directories (50:50 stratified + full/rep35 no-split)
+uv run prepare.py --split-mode all_standard
 ```
 
 ---
@@ -102,11 +128,18 @@ Pass `--ak agent_state_tar=<path/to/frozen_state.tar.gz>` (or Harbor's native `-
 ### Running Official RSI Evolution (`skillopt`, `skilladam`, `rrsi`) & Multi-GPU Modes
 
 ```bash
-# Single-GPU serial (default --gpus 0)
+# Single-GPU serial (default --gpus 0) on explicit tasks
 uv run rsi_bridge/run_rsi_kernelbench.py \
   --method skillopt --harness penguin --model penguin-go/deepseek-flash \
   --level 1 --train-tasks level1-019-relu --test-tasks level1-026-gelu \
   --rounds 1 --output-dir jobs/rsi_skillopt_l1
+
+# Official 35 Representative as Train -> Remaining 215 as Held-Out Test (rep35_train_rest_test)
+# Level 1: 18 train / 82 test | Level 2: 8 train / 92 test | Level 3: 9 train / 41 test
+uv run rsi_bridge/run_rsi_kernelbench.py \
+  --method skillopt --harness penguin --model penguin-go/deepseek-flash \
+  --level 1 --split-mode rep35_train_rest_test \
+  --rounds 2 --output-dir jobs/rsi_skillopt_l1_rep35_train_rest_test
 
 # Scenario A: Pin an entire experiment to a specific GPU (e.g., GPU 2)
 KB_GPU_ID=2 uv run rsi_bridge/run_rsi_kernelbench.py \
