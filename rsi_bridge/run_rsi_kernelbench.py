@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -119,6 +120,12 @@ class TrialMeasurement:
     error: str | None = None
     agent_ran: bool = True
     infra_error: str | None = None
+    ref_peak_vram_mb: float = 0.0
+    kernel_peak_vram_mb: float = 0.0
+    peak_gpu_util_pct: float = 0.0
+    mean_gpu_util_pct: float = 0.0
+    peak_mem_util_pct: float = 0.0
+    peak_vram_used_mb: float = 0.0
 
 
 def package_agent_state_tar(skill_markdown: str, agents_markdown: str, out_tar_path: Path) -> Path:
@@ -168,8 +175,93 @@ def aggregate_measurements(trials: list[TrialMeasurement]) -> dict[str, Any]:
         "total_llm_calls": sum(t.llm_calls for t in trials),
         "total_cost_usd": round(sum(t.cost_usd for t in trials), 6),
         "total_wall_seconds": round(sum(t.wall_seconds for t in trials), 2),
+        "peak_gpu_util_pct": round(max((t.peak_gpu_util_pct for t in trials), default=0.0), 1),
+        "peak_mem_util_pct": round(max((t.peak_mem_util_pct for t in trials), default=0.0), 1),
+        "peak_vram_used_mb": round(max((t.peak_vram_used_mb for t in trials), default=0.0), 1),
+        "max_kernel_peak_vram_mb": round(max((t.kernel_peak_vram_mb for t in trials), default=0.0), 2),
         "per_task": [asdict(t) for t in trials],
     }
+
+
+def parse_duration_sec(raw: str | None) -> int | None:
+    if not raw:
+        return None
+    s = raw.strip().lower()
+    if s in ("unlimited", "task"):
+        return None
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([smh]?)", s)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2) or "s"
+    mult = {"s": 1, "m": 60, "h": 3600}[unit]
+    return max(60, int(round(val * mult)))
+
+
+def _task_agent_timeout_sec(task_dir: Path) -> float:
+    toml_path = task_dir / "task.toml"
+    if toml_path.is_file():
+        m = re.search(r"(?ms)^\[agent\][^\[]*?timeout_sec\s*=\s*([0-9.]+)", toml_path.read_text(encoding="utf-8"))
+        if m:
+            try:
+                return float(m.group(1))
+            except ValueError:
+                pass
+    return 1800.0
+
+
+class GPUSampler:
+    """Lightweight background nvidia-smi sampler for peak GPU SM utilization & VRAM during a Harbor trial."""
+
+    def __init__(self, gpu_id: str, interval_sec: float = 1.0) -> None:
+        self.gpu_id = str(gpu_id)
+        self.interval_sec = interval_sec
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.gpu_utils: list[float] = []
+        self.mem_utils: list[float] = []
+        self.vram_mbs: list[float] = []
+
+    def start(self) -> None:
+        def _loop() -> None:
+            while not self._stop.is_set():
+                try:
+                    proc = subprocess.run(
+                        [
+                            "nvidia-smi",
+                            f"--id={self.gpu_id}",
+                            "--query-gpu=utilization.gpu,utilization.memory,memory.used",
+                            "--format=csv,noheader,nounits",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=2,
+                        check=False,
+                    )
+                    if proc.returncode == 0 and proc.stdout.strip():
+                        parts = [p.strip() for p in proc.stdout.strip().splitlines()[0].split(",")]
+                        if len(parts) >= 3:
+                            self.gpu_utils.append(float(parts[0]))
+                            self.mem_utils.append(float(parts[1]))
+                            self.vram_mbs.append(float(parts[2]))
+                except Exception:
+                    pass
+                self._stop.wait(self.interval_sec)
+
+        self._thread = threading.Thread(target=_loop, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> dict[str, float]:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+        return {
+            "peak_gpu_util_pct": round(max(self.gpu_utils), 1) if self.gpu_utils else 0.0,
+            "mean_gpu_util_pct": round(sum(self.gpu_utils) / len(self.gpu_utils), 1) if self.gpu_utils else 0.0,
+            "peak_mem_util_pct": round(max(self.mem_utils), 1) if self.mem_utils else 0.0,
+            "peak_vram_used_mb": round(max(self.vram_mbs), 1) if self.vram_mbs else 0.0,
+            "samples": len(self.gpu_utils),
+        }
 
 
 def resolve_harbor_cmd_prefix(harbor_bin: str | None) -> list[str]:
@@ -229,6 +321,8 @@ def run_harbor_trial(
         tasks_path = data_repo_dir / bench_id / "tasks"
     compose_path = data_repo_dir / "docker" / "gpu-compose.yaml"
     agent_import = HARNESS_IMPORT_PATHS[harness]
+    task_default_timeout = _task_agent_timeout_sec(tasks_path / task_slug)
+    soft_timeout_sec = parse_duration_sec(run_timeout)
 
     cmd = [
         *resolve_harbor_cmd_prefix(harbor_bin),
@@ -255,9 +349,14 @@ def run_harbor_trial(
         str(jobs_dir),
         "-y",
     ]
+    if soft_timeout_sec is not None and task_default_timeout > 0:
+        target_hard_sec = float(soft_timeout_sec + 300) if harness == "penguin" else float(soft_timeout_sec)
+        mult = max(0.1, round(target_hard_sec / task_default_timeout, 4))
+        cmd.extend(["--agent-timeout-multiplier", str(mult)])
+
     if harness == "penguin":
         budget_note = (
-            f"Turn budget: you have at most {max_turns} LLM requests for this task. "
+            f"Turn budget: you have at most {max_turns} LLM requests (within {run_timeout}) for this task. "
             f"Write a working `/workspace/model_new.py` (`class ModelNew(nn.Module)`) early (within your first 4 requests), "
             f"verify it with `kb-eval compile && kb-eval check && kb-eval bench`, and keep `/workspace/model_new.py` valid at all times."
         )
@@ -278,6 +377,12 @@ def run_harbor_trial(
         bundle = resolve_install_bundle(penguin_version)
         if bundle:
             cmd.extend(["--ak", f"install_bundle={bundle}"])
+    elif harness == "codex":
+        codex_note = (
+            f"Time budget: your run is stopped after {run_timeout} of wall-clock time; whatever `/workspace/model_new.py` holds at that point is graded. "
+            f"Write a working `/workspace/model_new.py` (`class ModelNew(nn.Module)`) early and verify it with `kb-eval check && kb-eval bench` before further tuning."
+        )
+        cmd.extend(["--ak", f"max_turns={max_turns}", "--ak", f"time_budget_note={codex_note}"])
     elif harness in ("dsh", "claude-code", "pi"):
         cmd.extend(["--ak", f"max_turns={max_turns}"])
 
@@ -302,13 +407,25 @@ def run_harbor_trial(
 
     job_folder = jobs_dir / job_name
     existing_trials = sorted(job_folder.glob(f"{task_slug[:32]}__*")) if job_folder.exists() else []
+    gpu_tel: dict[str, float] = {}
     if existing_trials and (existing_trials[-1] / "verifier" / "reward.json").is_file():
         print(f"  [Harbor][GPU {gpu_id}] Reusing completed trial in {job_name} ...")
         wall_sec = 0.0
+        tel_file = existing_trials[-1] / "gpu_telemetry.json"
+        if tel_file.is_file():
+            try:
+                gpu_tel = json.loads(tel_file.read_text(encoding="utf-8"))
+            except Exception:
+                gpu_tel = {}
     else:
         t0 = time.time()
         print(f"  [Harbor][GPU {gpu_id}] Running {harness} ({model_name}) on {split_name}/{task_slug} -> job={job_name} ...")
-        subprocess.run(cmd, cwd=str(data_repo_dir), env=env, check=False)
+        sampler = GPUSampler(gpu_id=gpu_id, interval_sec=1.0)
+        sampler.start()
+        try:
+            subprocess.run(cmd, cwd=str(data_repo_dir), env=env, check=False)
+        finally:
+            gpu_tel = sampler.stop()
         wall_sec = round(time.time() - t0, 2)
 
     trial_dirs = sorted(job_folder.glob(f"{task_slug[:32]}__*")) if job_folder.exists() else []
@@ -380,6 +497,17 @@ def run_harbor_trial(
         )
 
     t_dir = trial_dirs[-1]
+    tel_path = t_dir / "gpu_telemetry.json"
+    if gpu_tel and not tel_path.exists():
+        try:
+            tel_path.write_text(json.dumps(gpu_tel, indent=2) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+    elif not gpu_tel and tel_path.is_file():
+        try:
+            gpu_tel = json.loads(tel_path.read_text(encoding="utf-8"))
+        except Exception:
+            gpu_tel = {}
     res_file = t_dir / "result.json"
     kb_file = t_dir / "verifier" / "kernelbench_metrics.json"
     if not res_data and res_file.exists():
@@ -439,6 +567,12 @@ def run_harbor_trial(
         error=kb_data.get("error") or infra_err,
         agent_ran=(infra_err is None),
         infra_error=infra_err,
+        ref_peak_vram_mb=float(kb_data.get("ref_peak_vram_mb") or 0.0),
+        kernel_peak_vram_mb=float(kb_data.get("kernel_peak_vram_mb") or 0.0),
+        peak_gpu_util_pct=float(gpu_tel.get("peak_gpu_util_pct") or 0.0),
+        mean_gpu_util_pct=float(gpu_tel.get("mean_gpu_util_pct") or 0.0),
+        peak_mem_util_pct=float(gpu_tel.get("peak_mem_util_pct") or 0.0),
+        peak_vram_used_mb=float(gpu_tel.get("peak_vram_used_mb") or 0.0),
     )
 
 
@@ -860,7 +994,7 @@ def main() -> int:
     parser.add_argument("--model", default="penguin-go/deepseek-flash", help="<provider>/<model_id>")
     parser.add_argument("--thinking", default="max")
     parser.add_argument("--penguin-version", default="0.2.20")
-    parser.add_argument("--run-timeout", default="15m")
+    parser.add_argument("--run-timeout", default=None, help="Wall-clock budget per task (defaults to 15m for Level 1, 25m for Level 2/3)")
     parser.add_argument("--max-turns", type=int, default=30)
     parser.add_argument("--rounds", type=int, default=1, help="Number of RSI evolution rounds on Train")
     parser.add_argument(
@@ -919,6 +1053,8 @@ def main() -> int:
     parser.add_argument("--api-config", default=None, help="Optional path to host KEY.yaml")
     parser.add_argument("--output-dir", required=True, help="Output directory for RSI artifacts and reports")
     args = parser.parse_args()
+    exp_started_t0 = time.time()
+    exp_started_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     gpu_ids = parse_gpu_ids(args.gpus)
 
     if args.data_repo_dir:
@@ -997,6 +1133,9 @@ def main() -> int:
         args.test_tasks = []
     elif args.regime == "auto":
         args.regime = "split_train_test" if args.test_tasks else "inplace_self_evolve"
+
+    if not args.run_timeout:
+        args.run_timeout = "15m" if args.level == 1 else "25m"
 
     if args.max_train_tasks is not None and args.max_train_tasks > 0:
         args.train_tasks = args.train_tasks[: args.max_train_tasks]
@@ -1691,7 +1830,9 @@ def main() -> int:
 
     report = {
         "schema": "penguinharness-kernelbench-rsi-report/v2",
+        "started_at_utc": exp_started_utc,
         "timestamp_utc": now_utc,
+        "total_experiment_wall_seconds": round(time.time() - exp_started_t0, 2),
         "method": args.method,
         "harness": args.harness,
         "agent_import_path": HARNESS_IMPORT_PATHS[args.harness],
@@ -1734,6 +1875,7 @@ def main() -> int:
 - **Target Harness**: `{args.harness}` (`{HARNESS_IMPORT_PATHS[args.harness]}`)
 - **Model**: `{args.model}`
 - **Hardware**: `{hardware_summary}` (GPUs: `{','.join(gpu_ids)}`)
+- **Experiment Window**: `{exp_started_utc}` $\rightarrow$ `{now_utc}` (`{round(time.time() - exp_started_t0, 2)}s`)
 - **RFC-0002 Export**: `{rfc_exp_dir}`
 - **Frozen Version**: `{best_version}` (`{frozen_tar}`)
 - **Optimizer LLM Calls**: `{llm.calls}` (`{llm.total_input_tokens}` in / `{llm.total_output_tokens}` out tokens)

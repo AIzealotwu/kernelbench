@@ -79,8 +79,20 @@ After your session ends, an isolated Verifier evaluates `/workspace/model_new.py
 """
 
 
+def level_budget_spec(level: int) -> tuple[int, int, str]:
+    """Return calibrated (harbor_timeout_sec, soft_timeout_sec, run_timeout_str) per KernelBench level.
+
+    Level 1 (single operators): 15m soft / 20m Harbor hard cap (1200s, matching Sec A).
+    Level 2 & 3 (fusion / full networks): 25m soft / 30m Harbor hard cap (1800s, matching Sec E).
+    """
+    if level == 1:
+        return 1200, 900, "15m"
+    return 1800, 1500, "25m"
+
+
 def render_task_toml(level: int, family: str, in_rep35: bool) -> str:
     rep_tag = ', "official-rep35"' if in_rep35 else ""
+    harbor_timeout_sec, _, _ = level_budget_spec(level)
     return f"""version = "1.0"
 
 [metadata]
@@ -90,15 +102,16 @@ category = "gpu-kernel-optimization"
 tags = ["cuda", "triton", "gpu", "kernelbench", "level-{level}", "family-{family}"{rep_tag}]
 
 [agent]
-timeout_sec = 1800.0
+timeout_sec = {float(harbor_timeout_sec):.1f}
 
 [verifier]
 timeout_sec = 600.0
 """
 
 
-def render_job_yaml(bench_id: str, task_slugs: List[str]) -> str:
+def render_job_yaml(bench_id: str, task_slugs: List[str], level: int = 2) -> str:
     tasks_yaml = "\n".join(f"      - {s}" for s in task_slugs)
+    harbor_timeout_sec, _, run_timeout_str = level_budget_spec(level)
     return f"""# Harbor job config: {bench_id} (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
 # Run from the repository root with the model configured in PenguinHarness (see README.md):
 #   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
@@ -113,11 +126,12 @@ environment:
 agents:
   - import_path: penguin_agent:PenguinAgent
     model_name: penguin-go/deepseek-flash
+    override_timeout_sec: {harbor_timeout_sec}
     override_setup_timeout_sec: 900
     kwargs:
       thinking: max
       penguin_version: "0.2.20"
-      run_timeout: 25m
+      run_timeout: {run_timeout_str}
       max_turns: 100
 datasets:
   - path: {bench_id}/tasks
@@ -373,6 +387,7 @@ def materialize_benchmark_split(
         (case_dir / "statement").mkdir(parents=True, exist_ok=True)
         (case_dir / "rubric").mkdir(parents=True, exist_ok=True)
 
+        _, soft_sec, run_timeout_str = level_budget_spec(lvl)
         statement_md = f"""# KernelBench Level {lvl} Problem {prob_id} (`{family}`): `{task_slug}`
 
 - Benchmark: `{bench_id}` — KernelBench Level {lvl} (`{split_key}`, converted to Harbor GPU tasks)
@@ -393,13 +408,13 @@ export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
 uvx --from harbor==0.23.0 harbor run -p {bench_id}/tasks -i {task_slug} \\
   -a penguin_agent:PenguinAgent -m <provider>/<model_id> \\
   --ak thinking=<level> --ak penguin_version=<penguin version> \\
-  --ak run_timeout=25m --ak max_turns=100 \\
+  --ak run_timeout={run_timeout_str} --ak max_turns=100 \\
   --extra-docker-compose docker/gpu-compose.yaml \\
   --agent-setup-timeout-multiplier 2.5 -k 1 -n 1 --job-name <job name> -o <jobs dir> -y
 ```
 
 - **Cross-Harness Support**: Replace `-a penguin_agent:PenguinAgent` with `-a codex_agent:CodexAgent`, `-a claude_code_agent:ClaudeCodeAgent`, `-a dsh_agent:DSHAgent`, or `-a pi_agent:PiAgent` to evaluate other Agent Harnesses. Pass `--ak agent_state_tar=<state.tar.gz>` or `--ak skill_md=<SKILL.md>` to evaluate evolved RSI states.
-- **Caps & Concurrency**: The agent is stopped at 25m and after 100 turns. **Run at most 1 trial at a time (`-n 1`) on a single-GPU machine so CUDA Event timing is never distorted by GPU contention.**
+- **Caps & Concurrency**: The agent is stopped at {run_timeout_str} and after 100 turns. **Run at most 1 trial at a time (`-n 1`) on a single-GPU machine so CUDA Event timing is never distorted by GPU contention.**
 - **Reading the result**: Harbor writes `<jobs dir>/<job name>/<task>__<id>/result.json`. The score is `verifier_result.rewards.reward` × 100; cost is `agent_result.cost_usd`; duration is `agent_execution.finished_at` − `agent_execution.started_at`; Session id is `harbor:<trial directory name>`. Detailed GPU metrics (`compiled`, `correctness`, `fast_0`, `fast_1`, `fast_2`, `speedup_eager`) are written to `verifier/kernelbench_metrics.json`.
 """
         (case_dir / "statement" / "README.md").write_text(statement_md, encoding="utf-8")
@@ -419,7 +434,7 @@ description = "Transpile and optimize the reference PyTorch operator ({family}) 
 description_zh = "将参考 PyTorch 算子（{family}）重写并优化为高性能 CUDA/Triton 核函数。"
 
 [budget]
-timeout = 1500
+timeout = {soft_sec}
 cpus = 8
 ram = 32
 disk = 50
@@ -447,7 +462,8 @@ homepage = "https://github.com/Prism-Shadow"
 """
     if pkg_split_dir:
         (pkg_split_dir / "benchmark_config.toml").write_text(bench_cfg, encoding="utf-8")
-    (data_split_dir / "job.yaml").write_text(render_job_yaml(bench_id, task_slugs), encoding="utf-8")
+    split_level = int(prob_dicts[0]["level"]) if prob_dicts else 2
+    (data_split_dir / "job.yaml").write_text(render_job_yaml(bench_id, task_slugs, level=split_level), encoding="utf-8")
     (data_split_dir / "README.md").write_text(
         f"# {bench_id}\n\nContains {len(task_slugs)} GPU kernel optimization tasks for Harbor.\n",
         encoding="utf-8",
@@ -530,6 +546,10 @@ def main() -> int:
                     test_sh = tests_dir / "test.sh"
                     test_sh.write_text(render_test_sh(lvl), encoding="utf-8")
                     test_sh.chmod(0o755)
+                    (t_dir / "task.toml").write_text(
+                        render_task_toml(lvl, p.family, p.in_official_rep35),
+                        encoding="utf-8",
+                    )
                     if env_dir.is_dir():
                         (env_dir / "Dockerfile").write_text(
                             "FROM kernelbench-harbor:cuda12.4-a100\n"

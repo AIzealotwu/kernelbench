@@ -361,11 +361,17 @@ def main() -> int:
 
                 set_seed(1501)
                 inp_bench = generate_on_device(get_inputs, device, dtype)
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(device)
                 eager_stats = time_cuda_events(model_ref, inp_bench, device, num_warmup=5, num_trials=100)
+                ref_peak_vram_mb = round(torch.cuda.max_memory_allocated(device) / (1024**2), 2)
                 del model_ref
                 torch.cuda.empty_cache()
 
+                torch.cuda.reset_peak_memory_stats(device)
                 kernel_event_stats = time_cuda_events(model_new, inp_bench, device, num_warmup=5, num_trials=100)
+                kernel_peak_vram_mb = round(torch.cuda.max_memory_allocated(device) / (1024**2), 2)
+                kernel_peak_reserved_mb = round(torch.cuda.max_memory_reserved(device) / (1024**2), 2)
                 kernel_host_times = time_execution_with_host_time(
                     model_new, inp_bench, num_warmup=3, num_trials=20, discard_first=1, verbose=False, device=device
                 )
@@ -391,6 +397,9 @@ def main() -> int:
             metrics["ref_eager_ms"] = ref_eager_ms
             metrics["kernel_ms"] = kernel_ms
             metrics["kernel_host_ms"] = round(host_mean_ms, 4)
+            metrics["ref_peak_vram_mb"] = ref_peak_vram_mb
+            metrics["kernel_peak_vram_mb"] = kernel_peak_vram_mb
+            metrics["kernel_peak_reserved_mb"] = kernel_peak_reserved_mb
             metrics["speedup_eager"] = speedup_eager
             metrics["fast_1"] = 1 if speedup_eager > 1.0 else 0
             metrics["fast_2"] = 1 if speedup_eager >= 2.0 else 0

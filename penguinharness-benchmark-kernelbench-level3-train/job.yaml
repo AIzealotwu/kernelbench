@@ -12,6 +12,7 @@ environment:
 agents:
   - import_path: penguin_agent:PenguinAgent
     model_name: penguin-go/deepseek-flash
+    override_timeout_sec: 1800
     override_setup_timeout_sec: 900
     kwargs:
       thinking: max

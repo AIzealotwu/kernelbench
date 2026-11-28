@@ -13,6 +13,14 @@ from state_mixin import RSIStateMixin
 
 
 class RSICodexOptions(CodexOptions):
+    max_turns: int | None = Field(
+        default=None,
+        description="Optional turn-budget guidance for Codex (not passed as a CLI flag).",
+    )
+    time_budget_note: str | None = Field(
+        default=None,
+        description="Optional time/turn budget note prepended before the instruction.",
+    )
     agent_state_tar: str | None = Field(
         default=None,
         description="Host path to an evolved Agent State .tar.gz (AGENTS.md + skills/*/SKILL.md).",
@@ -57,6 +65,14 @@ class CodexAgent(RSIStateMixin, Codex):
         context: AgentContext,
     ) -> None:
         augmented = await self.inject_rsi_state(instruction, environment)
+        budget_note = getattr(self.options, "time_budget_note", None)
+        if budget_note and budget_note.strip():
+            augmented = f"{budget_note.strip()}\n\n{augmented}"
+        if getattr(self.options, "max_turns", None) and int(self.options.max_turns) > 0:
+            augmented += (
+                f"\n\n[Turn Budget] Complete the task within {int(self.options.max_turns)} "
+                "tool-use turns and stop once verified."
+            )
         await super().run(augmented, environment, context)
 
     @override

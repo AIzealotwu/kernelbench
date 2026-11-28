@@ -12,11 +12,12 @@ environment:
 agents:
   - import_path: penguin_agent:PenguinAgent
     model_name: penguin-go/deepseek-flash
+    override_timeout_sec: 1200
     override_setup_timeout_sec: 900
     kwargs:
       thinking: max
       penguin_version: "0.2.20"
-      run_timeout: 25m
+      run_timeout: 15m
       max_turns: 100
 datasets:
   - path: penguinharness-benchmark-kernelbench-level1-test/tasks

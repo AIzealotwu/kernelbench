@@ -380,9 +380,11 @@ class TestOfficialRSIMethods(unittest.TestCase):
 
     def test_adapters_clean_prompts(self) -> None:
         pi_src = (REPO_ROOT / "adapters" / "pi_agent.py").read_text(encoding="utf-8")
+        codex_src = (REPO_ROOT / "adapters" / "codex_agent.py").read_text(encoding="utf-8")
         dsh_src = (REPO_ROOT / "adapters" / "dsh_agent.py").read_text(encoding="utf-8")
         cc_src = (REPO_ROOT / "adapters" / "claude_code_agent.py").read_text(encoding="utf-8")
         self.assertNotIn("at most 8 tool calls", pi_src)
+        self.assertIn("[Turn Budget]", codex_src)
         self.assertNotIn("NVIDIA A100-SXM4-40GB GPU with a strict budget", dsh_src)
         self.assertIn("error_max_turns", cc_src)
 
@@ -405,7 +407,9 @@ class TestOfficialRSIMethods(unittest.TestCase):
                 r"(?ms)^environment:\s*\n\s+extra_docker_compose:\s*\n\s+-\s+docker/gpu-compose\.yaml",
                 f"Missing GPU compose in {b_dir.name}/job.yaml",
             )
-        self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"]))
+        self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
+        self.assertIn("run_timeout: 15m", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
+        self.assertIn("run_timeout: 25m", render_job_yaml("penguinharness-benchmark-kernelbench-level2", ["t1"], level=2))
 
         # 3. Export RFC-0001 packages/ into a temp dir and verify structure matches PenguinHarness build-benchmarks.mjs
         with tempfile.TemporaryDirectory() as tmp:
@@ -477,7 +481,17 @@ class TestOfficialRSIMethods(unittest.TestCase):
             def load_doc(p: Path):
                 return json.loads(p.read_text(encoding="utf-8"))
 
-        from run_rsi_kernelbench import TrialMeasurement, export_rfc0002_bundle, resolve_benchmark_tasks
+        from run_rsi_kernelbench import (
+            TrialMeasurement,
+            aggregate_measurements,
+            export_rfc0002_bundle,
+            parse_duration_sec,
+            resolve_benchmark_tasks,
+        )
+
+        self.assertEqual(parse_duration_sec("15m"), 900)
+        self.assertEqual(parse_duration_sec("25m"), 1500)
+        self.assertIsNone(parse_duration_sec("unlimited"))
 
         split_lbl, slugs, lvl = resolve_benchmark_tasks(
             REPO_ROOT, "penguinharness-benchmark-kernelbench-level2-rep-train"
@@ -560,6 +574,14 @@ class TestOfficialRSIMethods(unittest.TestCase):
             self.assertAlmostEqual(test_sum["score_mean"], 80.0)
             self.assertGreater(test_sum["score_std"], 0.0)
             self.assertTrue((exp_dir / "test" / "attempt-2.yaml").is_file())
+
+        agg = aggregate_measurements([t1, t2])
+        self.assertIn("peak_gpu_util_pct", agg)
+        self.assertIn("peak_vram_used_mb", agg)
+        self.assertIn("max_kernel_peak_vram_mb", agg)
+        vk_src = (REPO_ROOT / "harbor_kit" / "verify_kernel.py").read_text(encoding="utf-8")
+        self.assertIn("kernel_peak_vram_mb", vk_src)
+        self.assertIn("ref_peak_vram_mb", vk_src)
 
 
 if __name__ == "__main__":
