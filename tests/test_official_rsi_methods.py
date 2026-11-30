@@ -404,13 +404,23 @@ class TestOfficialRSIMethods(unittest.TestCase):
         from prepare_harbor_tasks import render_job_yaml
 
         # 1. docker/gpu-compose.yaml must not pin TORCH_CUDA_ARCH_LIST=8.0 (breaks H100/L40S)
-        # and Dockerfile must pin stable Python 3.11.14 (not Ubuntu 22.04 python3.11 3.11.0rc1)
+        # and Dockerfile must pin stable Python 3.11.14, upstream KernelBench + ThunderKittens commits,
+        # and must not depend on removed vendored adapters/penguin_agent/
         gpu_compose = (REPO_ROOT / "docker" / "gpu-compose.yaml").read_text(encoding="utf-8")
         self.assertNotIn("TORCH_CUDA_ARCH_LIST=8.0", gpu_compose)
         dockerfile = (REPO_ROOT / "docker" / "Dockerfile.kernelbench-cuda").read_text(encoding="utf-8")
         self.assertIn('PYTHON_VERSION="3.11.14"', dockerfile)
+        self.assertIn('KERNELBENCH_COMMIT="423217d9fda91e0c2d67e4a43bf62f96f6d104f1"', dockerfile)
+        self.assertIn('THUNDERKITTENS_COMMIT="67845f5fa48d05343dbbc1ba1403f11061f08d2d"', dockerfile)
+        self.assertNotIn("adapters/penguin_agent", dockerfile)
+        self.assertFalse((REPO_ROOT / "adapters" / "penguin_agent").exists())
+        readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn('export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"', readme_text)
+        self.assertNotIn('export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"', readme_text)
+        self.assertIn("--ak run_timeout=15m --ak max_turns=100", readme_text)
+        self.assertFalse(any((REPO_ROOT / "canonical_tasks").glob("*/solution")))
 
-        # 2. All 18 benchmark job.yaml files must configure GPU compose overlay
+        # 2. All 18 benchmark job.yaml files must configure GPU compose overlay and ADAPTER_DIR-first PYTHONPATH
         bench_dirs = sorted(REPO_ROOT.glob("penguinharness-benchmark-kernelbench-*"))
         self.assertEqual(len(bench_dirs), 18)
         for b_dir in bench_dirs:
@@ -420,6 +430,8 @@ class TestOfficialRSIMethods(unittest.TestCase):
                 r"(?ms)^environment:\s*\n\s+extra_docker_compose:\s*\n\s+-\s+docker/gpu-compose\.yaml",
                 f"Missing GPU compose in {b_dir.name}/job.yaml",
             )
+            self.assertIn('PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"', job_text)
+            self.assertFalse(any((b_dir / "tasks").glob("*/solution")))
         self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
         self.assertIn("run_timeout: 15m", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
         self.assertIn("run_timeout: 25m", render_job_yaml("penguinharness-benchmark-kernelbench-level2", ["t1"], level=2))
@@ -455,7 +467,11 @@ class TestOfficialRSIMethods(unittest.TestCase):
             self.assertEqual(m_tid.group(1), cases[0].name)
             self.assertTrue((cases[0] / "statement" / "README.md").is_file())
             self.assertTrue((cases[0] / "rubric" / "README.md").is_file())
-            self.assertNotIn("0" * 40, (cases[0] / "statement" / "README.md").read_text(encoding="utf-8"))
+            stmt_text = (cases[0] / "statement" / "README.md").read_text(encoding="utf-8")
+            self.assertNotIn("0" * 40, stmt_text)
+            self.assertIn('export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"', stmt_text)
+            self.assertIn('name = "Huaer02"', b_cfg_text)
+            self.assertIn('homepage = "https://github.com/Huaer02"', b_cfg_text)
 
     def test_kb_eval_cli_static_checks_aligned_with_verifier(self) -> None:
         if "numpy" not in sys.modules:
@@ -618,6 +634,42 @@ class TestOfficialRSIMethods(unittest.TestCase):
         vk_src = (REPO_ROOT / "harbor_kit" / "verify_kernel.py").read_text(encoding="utf-8")
         self.assertIn("kernel_peak_vram_mb", vk_src)
         self.assertIn("ref_peak_vram_mb", vk_src)
+
+    def test_nested_online_tiers_invariants_and_family_coverage(self) -> None:
+        splits_dir = REPO_ROOT / "splits"
+        full = json.loads((splits_dir / "full_no_split.json").read_text(encoding="utf-8"))["benchmarks"]
+        rep35 = json.loads((splits_dir / "rep35_no_split.json").read_text(encoding="utf-8"))["benchmarks"]
+        probe12 = json.loads((splits_dir / "probe12_no_split.json").read_text(encoding="utf-8"))["benchmarks"]
+        core50 = json.loads((splits_dir / "core50_no_split.json").read_text(encoding="utf-8"))["benchmarks"]
+        core100 = json.loads((splits_dir / "core100_no_split.json").read_text(encoding="utf-8"))["benchmarks"]
+
+        expected_counts = [
+            (probe12, "-probe12", {1: 4, 2: 4, 3: 4}),
+            (rep35, "-rep", {1: 18, 2: 8, 3: 9}),
+            (core50, "-core50", {1: 20, 2: 20, 3: 10}),
+            (core100, "-core100", {1: 40, 2: 40, 3: 20}),
+            (full, "", {1: 100, 2: 100, 3: 50}),
+        ]
+        for spec_benches, suffix, lvl_counts in expected_counts:
+            for lvl, cnt in lvl_counts.items():
+                self.assertEqual(len(spec_benches[f"level{lvl}{suffix}"]), cnt)
+
+        for lvl in (1, 2, 3):
+            full_slugs = {x["task_slug"] for x in full[f"level{lvl}"]}
+            rep_slugs = {x["task_slug"] for x in rep35[f"level{lvl}-rep"]}
+            p12_slugs = {x["task_slug"] for x in probe12[f"level{lvl}-probe12"]}
+            c50_slugs = {x["task_slug"] for x in core50[f"level{lvl}-core50"]}
+            c100_slugs = {x["task_slug"] for x in core100[f"level{lvl}-core100"]}
+            self.assertTrue(p12_slugs.issubset(c50_slugs))
+            self.assertTrue(rep_slugs.issubset(c50_slugs))
+            self.assertTrue(c50_slugs.issubset(c100_slugs))
+            self.assertTrue(c100_slugs.issubset(full_slugs))
+
+            all_families = {x["family"] for x in full[f"level{lvl}"]}
+            c50_families = {x["family"] for x in core50[f"level{lvl}-core50"]}
+            c100_families = {x["family"] for x in core100[f"level{lvl}-core100"]}
+            self.assertEqual(c50_families, all_families)
+            self.assertEqual(c100_families, all_families)
 
 
 if __name__ == "__main__":

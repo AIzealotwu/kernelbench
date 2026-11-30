@@ -35,6 +35,53 @@ OFFICIAL_REP35_IDS: Dict[int, List[int]] = {
     3: [1, 5, 8, 11, 20, 21, 33, 38, 43],
 }
 
+# Nested Online Self-Evolution Tiers:
+#   probe12 (4/4/4 = 12) ⊂ core50 (20/20/10 = 50) ⊂ core100 (40/40/20 = 100) ⊂ full250 (100/100/50)
+#   and rep35 (18/8/9 = 35) ⊂ core50 (20/20/10 = 50)
+ONLINE_PROBE12_IDS: Dict[int, List[int]] = {
+    1: [1, 23, 57, 97],      # matmul, activation_softmax, convolution, scan_attention_loss
+    2: [1, 2, 18, 33],       # conv2d_fusion, conv_transpose_fusion, matmul_fusion, gemm_fusion
+    3: [1, 8, 28, 43],       # mlp, cnn, vision_transformer, attention_sequence_ssm
+}
+
+CORE50_ADDITIONS_FROM_REP35: Dict[int, Dict[str, int]] = {
+    1: {"scan_attention_loss": 2},  # 18 + 2 = 20 (covers all 7 L1 families)
+    2: {
+        "conv2d_fusion": 3,         # 1 + 3 = 4
+        "conv_transpose_fusion": 5, # 1 + 5 = 6
+        "matmul_fusion": 2,         # 1 + 2 = 3
+        "gemm_fusion": 2,           # 1 + 2 = 3
+    },                              # 8 + 12 = 20 (covers all 6 L2 families)
+    3: {"vision_transformer": 1},   # 9 + 1 = 10 (covers all 5 L3 families)
+}
+
+CORE100_FAMILY_TARGETS: Dict[int, Dict[str, int]] = {
+    1: {
+        "matmul": 7,
+        "activation_softmax": 6,
+        "normalization": 3,
+        "pooling": 2,
+        "reduction": 2,
+        "convolution": 14,
+        "scan_attention_loss": 6,
+    },  # sum = 40
+    2: {
+        "conv2d_fusion": 8,
+        "conv_transpose_fusion": 12,
+        "conv3d_fusion": 5,
+        "matmul_fusion": 7,
+        "gemm_fusion": 7,
+        "bmm_fusion": 1,
+    },  # sum = 40
+    3: {
+        "mlp": 1,
+        "cnn": 10,
+        "vision_transformer": 2,
+        "rnn": 4,
+        "attention_sequence_ssm": 3,
+    },  # sum = 20
+}
+
 # Operator family strata for Level 1 (100 problems)
 LEVEL1_FAMILIES: List[Tuple[str, List[int]]] = [
     ("matmul", list(range(1, 19))),                       # 1..18 (18)
@@ -210,6 +257,68 @@ def _select_stratum_indices(
         raise ValueError(f"Unsupported sampling mode: {sampling}. Choose 'deterministic' or 'seeded'.")
 
 
+def _evenly_pick_k(items: List[ProblemMeta], k: int) -> List[ProblemMeta]:
+    """Deterministically pick `k` evenly-spaced items from a sorted list."""
+    n = len(items)
+    if k <= 0 or n <= 0:
+        return []
+    if k >= n:
+        return list(items)
+    picked_idx: List[int] = []
+    for i in range(n):
+        if int(math.floor((i + 1) * k / n)) > int(math.floor(i * k / n)):
+            picked_idx.append(i)
+    while len(picked_idx) < k:
+        for i in range(n):
+            if i not in picked_idx:
+                picked_idx.append(i)
+                break
+    return [items[i] for i in sorted(picked_idx[:k])]
+
+
+def _build_core50_ids(catalog: Dict[int, List[ProblemMeta]]) -> Dict[int, List[int]]:
+    """Build nested 50-task core set (L1:20, L2:20, L3:10) containing all rep35 + probe12 tasks."""
+    result: Dict[int, List[int]] = {}
+    for lvl, probs in catalog.items():
+        selected = set(OFFICIAL_REP35_IDS.get(lvl, [])) | set(ONLINE_PROBE12_IDS.get(lvl, []))
+        for fam, extra_total in CORE50_ADDITIONS_FROM_REP35.get(lvl, {}).items():
+            rep_fam_count = sum(
+                1 for p in probs if p.family == fam and p.problem_id in OFFICIAL_REP35_IDS.get(lvl, [])
+            )
+            target_fam_count = rep_fam_count + extra_total
+            already_fam_count = sum(1 for p in probs if p.family == fam and p.problem_id in selected)
+            need = max(0, target_fam_count - already_fam_count)
+            if need > 0:
+                candidates = sorted(
+                    [p for p in probs if p.family == fam and p.problem_id not in selected],
+                    key=lambda x: x.problem_id,
+                )
+                for picked in _evenly_pick_k(candidates, need):
+                    selected.add(picked.problem_id)
+        result[lvl] = sorted(selected)
+    return result
+
+
+def _build_core100_ids(catalog: Dict[int, List[ProblemMeta]]) -> Dict[int, List[int]]:
+    """Build nested 100-task core set (L1:40, L2:40, L3:20) strictly containing core50."""
+    core50_ids = _build_core50_ids(catalog)
+    result: Dict[int, List[int]] = {}
+    for lvl, probs in catalog.items():
+        selected = set(core50_ids.get(lvl, []))
+        for fam, target_count in CORE100_FAMILY_TARGETS.get(lvl, {}).items():
+            already = sum(1 for p in probs if p.family == fam and p.problem_id in selected)
+            need = max(0, target_count - already)
+            if need > 0:
+                candidates = sorted(
+                    [p for p in probs if p.family == fam and p.problem_id not in selected],
+                    key=lambda x: x.problem_id,
+                )
+                for picked in _evenly_pick_k(candidates, need):
+                    selected.add(picked.problem_id)
+        result[lvl] = sorted(selected)
+    return result
+
+
 def generate_split_spec(
     catalog: Dict[int, List[ProblemMeta]],
     split_mode: str = "full_no_split",
@@ -265,7 +374,10 @@ def generate_split_spec(
         }
 
     benchmarks = {}
-    regime = "no_split" if split_mode in ("full_no_split", "rep35_no_split") else "train_test"
+    no_split_modes = ("full_no_split", "rep35_no_split", "probe12_no_split", "core50_no_split", "core100_no_split")
+    regime = "no_split" if split_mode in no_split_modes else "train_test"
+    core50_ids = _build_core50_ids(catalog) if split_mode == "core50_no_split" else {}
+    core100_ids = _build_core100_ids(catalog) if split_mode == "core100_no_split" else {}
 
     for lvl in levels:
         probs = catalog.get(lvl, [])
@@ -278,6 +390,18 @@ def generate_split_spec(
         elif split_mode == "rep35_no_split":
             rep_probs = [p for p in probs if p.in_official_rep35]
             benchmarks[f"level{lvl}-rep"] = [asdict(p) for p in rep_probs]
+
+        elif split_mode == "probe12_no_split":
+            probe_set = set(ONLINE_PROBE12_IDS.get(lvl, []))
+            benchmarks[f"level{lvl}-probe12"] = [asdict(p) for p in probs if p.problem_id in probe_set]
+
+        elif split_mode == "core50_no_split":
+            c50_set = set(core50_ids.get(lvl, []))
+            benchmarks[f"level{lvl}-core50"] = [asdict(p) for p in probs if p.problem_id in c50_set]
+
+        elif split_mode == "core100_no_split":
+            c100_set = set(core100_ids.get(lvl, []))
+            benchmarks[f"level{lvl}-core100"] = [asdict(p) for p in probs if p.problem_id in c100_set]
 
         elif split_mode == "rep35_train_rest_test":
             train_probs = [p for p in probs if p.in_official_rep35]
@@ -318,7 +442,8 @@ def generate_split_spec(
         else:
             raise ValueError(
                 f"Unknown split_mode '{split_mode}'. Supported: "
-                "full_no_split, rep35_no_split, rep35_train_rest_test, stratified, custom_json"
+                "full_no_split, rep35_no_split, probe12_no_split, core50_no_split, core100_no_split, "
+                "rep35_train_rest_test, stratified, custom_json"
             )
 
     summary_counts = {k: len(v) for k, v in benchmarks.items()}
@@ -344,7 +469,17 @@ def main() -> int:
     )
     parser.add_argument(
         "--split-mode",
-        choices=["full_no_split", "rep35_no_split", "rep35_train_rest_test", "stratified", "custom_json", "export_all_presets"],
+        choices=[
+            "full_no_split",
+            "rep35_no_split",
+            "probe12_no_split",
+            "core50_no_split",
+            "core100_no_split",
+            "rep35_train_rest_test",
+            "stratified",
+            "custom_json",
+            "export_all_presets",
+        ],
         default="export_all_presets",
         help="Split strategy to generate",
     )
@@ -382,6 +517,9 @@ def main() -> int:
         presets = [
             ("full_no_split.json", dict(split_mode="full_no_split")),
             ("rep35_no_split.json", dict(split_mode="rep35_no_split")),
+            ("probe12_no_split.json", dict(split_mode="probe12_no_split")),
+            ("core50_no_split.json", dict(split_mode="core50_no_split")),
+            ("core100_no_split.json", dict(split_mode="core100_no_split")),
             ("rep35_train_rest_test.json", dict(split_mode="rep35_train_rest_test")),
             ("stratified_full_50_50_det.json", dict(split_mode="stratified", base_pool="full", train_ratio=0.5, sampling="deterministic")),
             ("stratified_full_20_80_det.json", dict(split_mode="stratified", base_pool="full", train_ratio=0.2, sampling="deterministic")),

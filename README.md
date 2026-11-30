@@ -2,7 +2,7 @@
 
 Task data, CUDA/Triton container environment, isolated 6-layer GPU verifier, and evaluation splits for [ScalingIntelligence/KernelBench](https://github.com/ScalingIntelligence/KernelBench) ([arXiv:2502.10517](https://arxiv.org/abs/2502.10517)) integrated with [PenguinHarness](https://github.com/Prism-Shadow/penguin-harness) and [Harbor 0.23.0](https://github.com/harbor-framework/harbor).
 
-- **Task pool & splits**: [`canonical_tasks/`](canonical_tasks/) (250 tasks across Level 1, Level 2, Level 3) and [`splits/`](splits/) (7 deterministic & stratified split manifests)
+- **Task pool & splits**: [`canonical_tasks/`](canonical_tasks/) (250 tasks across Level 1, Level 2, Level 3) and [`splits/`](splits/) (10 deterministic & stratified split manifests, including nested `probe12 ⊂ core50 ⊂ core100 ⊂ full250` tiers)
 - **Live A100 verification report**: [`docs/VERIFICATION_REPORT.md`](docs/VERIFICATION_REPORT.md) (structured JSON: [`baselines/A100_SXM4_40GB/live_verification_reports.json`](baselines/A100_SXM4_40GB/live_verification_reports.json))
 - **Upstream provenance & license**: [`SOURCE.md`](SOURCE.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 
@@ -36,14 +36,17 @@ Each package ID has a corresponding directory at the root of this repository con
 
 ---
 
-## Data Split Modes & 7 Bundled Split Manifests (`splits/`)
+## Data Split Modes & 10 Bundled Split Manifests (`splits/`)
 
-Beyond the 18 pre-materialized Harbor directories above, all 250 tasks reside in [`canonical_tasks/`](canonical_tasks/) and can be dynamically partitioned via [`harbor_kit/split_manager.py`](harbor_kit/split_manager.py) or `--split-mode` in `rsi_bridge/run_rsi_kernelbench.py`. Seven standard manifests are bundled in [`splits/`](splits/):
+Beyond the 18 pre-materialized Harbor directories above, all 250 tasks reside in [`canonical_tasks/`](canonical_tasks/) and can be dynamically partitioned via [`harbor_kit/split_manager.py`](harbor_kit/split_manager.py) or `--split-mode` in `rsi_bridge/run_rsi_kernelbench.py`. Ten standard manifests are bundled in [`splits/`](splits/) (with nested online tiers `probe12 ⊂ core50 ⊂ core100 ⊂ full250` and `rep35 ⊂ core50` so per-task self-evolution results compose incrementally without re-running smaller tiers):
 
 | Split Manifest (`splits/`) | `--split-mode` | Regime | Base Pool | Level 1 (Train / Test) | Level 2 (Train / Test) | Level 3 (Train / Test) | Description & Use Case |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | [`full_no_split.json`](splits/full_no_split.json) | `full_no_split` | `no_split` | `full` (250) | 100 | 100 | 50 | Full 250-problem evaluation or in-place self-evolution (`inplace_self_evolve`) |
+| [`core100_no_split.json`](splits/core100_no_split.json) | `core100_no_split` | `no_split` | `core100` (100) | 40 | 40 | 20 | Nested 100-problem medium-scale tier (`core50 ⊂ core100 ⊂ full250`, proportional `2:2:1` across all 18 operator families) |
+| [`core50_no_split.json`](splits/core50_no_split.json) | `core50_no_split` | `no_split` | `core50` (50) | 20 | 20 | 10 | Nested 50-problem online core suite (`rep35 ⊂ core50`, covers all 18 operator families including L1 `scan_attention_loss` & L3 `vision_transformer`) |
 | [`rep35_no_split.json`](splits/rep35_no_split.json) | `rep35_no_split` | `no_split` | `rep35` (35) | 18 | 8 | 9 | Official 35 representative problems (`ScalingIntelligence/KernelBench`) without train/test split |
+| [`probe12_no_split.json`](splits/probe12_no_split.json) | `probe12_no_split` | `no_split` | `probe12` (12) | 4 | 4 | 4 | Nested 12-problem fast online ablation probe (`probe12 ⊂ core50`, 12 distinct families) |
 | [`rep35_train_rest_test.json`](splits/rep35_train_rest_test.json) | **`rep35_train_rest_test`** | `train_test` | `full` (250) | **18 / 82** | **8 / 92** | **9 / 41** | **Official 35 representative problems as Train, remaining 215 problems as held-out Test** — ideal for evolving on the compact official subset and testing broad out-of-distribution generalization |
 | [`stratified_full_det.json`](splits/stratified_full_det.json) | `stratified` (`--train-ratio 0.5`) | `train_test` | `full` (250) | 50 / 50 | 50 / 50 | 25 / 25 | Operator-family stratified `50:50` deterministic split across all 250 problems |
 | [`stratified_full_20_80_det.json`](splits/stratified_full_20_80_det.json) | `stratified` (`--train-ratio 0.2`) | `train_test` | `full` (250) | 20 / 80 | 20 / 80 | 10 / 40 | Operator-family stratified `20:80` deterministic split (low-resource training, large held-out test) |
@@ -59,7 +62,7 @@ In addition to `deterministic` (Bresenham even-spacing within each operator fami
 All 250 canonical tasks and 18 benchmark directories are committed and ready to run. To verify the task catalog or re-materialize benchmark directories for any split mode (`rep35_train_rest_test`, `20:80`, `80:20`, or custom splits) directly from `canonical_tasks/` with [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
-# Verify all 250 canonical tasks, 18 benchmark directories, and 7 split manifests
+# Verify all 250 canonical tasks, 18 benchmark directories, and 10 split manifests
 uv run prepare.py
 
 # Export RFC-0001 packages/ for Prism-Shadow/penguin-harness-benchmark
@@ -103,7 +106,7 @@ Set `ADAPTER_DIR` to the absolute path of the [shared PenguinHarness adapter](ht
 
 ```bash
 export ADAPTER_DIR=/absolute/path/to/penguin-harness-benchmark/agents
-export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
 
 # Run one task on GPU 0 (default single-GPU serialization, -n 1)
 uvx --from harbor==0.23.0 harbor run \
@@ -112,7 +115,7 @@ uvx --from harbor==0.23.0 harbor run \
   -a penguin_agent:PenguinAgent \
   -m penguin-go/deepseek-flash \
   --ak thinking=max --ak penguin_version=0.2.20 \
-  --ak run_timeout=25m --ak max_turns=100 \
+  --ak run_timeout=15m --ak max_turns=100 \
   --extra-docker-compose docker/gpu-compose.yaml \
   --agent-setup-timeout-multiplier 2.5 -k 1 -n 1 \
   --job-name kb-l1-001 -o jobs -y
@@ -169,6 +172,27 @@ uv run rsi_bridge/run_rsi_kernelbench.py \
   --method rrsi --harness penguin --model penguin-go/deepseek-flash \
   --gpus 0,1,2,3 --level 1 --split-mode stratified --base-pool rep35 \
   --rounds 2 --output-dir jobs/rsi_rrsi_l1_multigpu
+```
+
+#### Per-Task Isolated Online Self-Evolution (`probe12` / `rep35` / `core50` / `core100` / `full250`)
+Passing `--split-mode core50_no_split` to a single `run_rsi_kernelbench.py` command evolves **one shared `SKILL.md` across all tasks in that level**. When each problem must evolve **independently on itself** (zero cross-task state sharing), invoke `run_rsi_kernelbench.py` once per `task_slug` with `--regime inplace_self_evolve` and a dedicated `--output-dir`:
+
+```bash
+# Single problem evolving strictly on itself (Level 1 example)
+uv run rsi_bridge/run_rsi_kernelbench.py \
+  --method skillopt --harness penguin --model penguin-go/deepseek-flash \
+  --regime inplace_self_evolve --level 1 --train-tasks level1-023-softmax \
+  --rounds 3 --output-dir jobs/online_isolated/level1-023-softmax
+
+# Batch loop over a nested online tier (e.g., splits/core50_no_split.json, Level 2)
+# Because probe12 ⊂ core50 ⊂ core100 ⊂ full250 (and rep35 ⊂ core50), finished per-task
+# directories from smaller tiers can be reused directly when scaling up.
+for slug in $(python3 -c "import json; d=json.load(open('splits/core50_no_split.json')); print(' '.join(x['task_slug'] for x in d['benchmarks']['level2-core50']))"); do
+  uv run rsi_bridge/run_rsi_kernelbench.py \
+    --method skillopt --harness penguin --model penguin-go/deepseek-flash \
+    --regime inplace_self_evolve --level 2 --train-tasks "$slug" \
+    --rounds 3 --output-dir "jobs/online_core50/$slug"
+done
 ```
 
 ---

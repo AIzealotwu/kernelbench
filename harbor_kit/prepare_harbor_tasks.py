@@ -119,7 +119,7 @@ def render_job_yaml(bench_id: str, task_slugs: List[str], level: int = 2) -> str
     )
     return f"""# Harbor job config: {bench_id} (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
 # Run from the repository root with the model configured in PenguinHarness (see README.md):
-#   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+#   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
 #   uvx --from harbor==0.23.0 harbor run -c {bench_id}/job.yaml --job-name {bench_id}-attempt-1 -y
 # Single-GPU deterministic timing requires n_concurrent_trials: 1.
 jobs_dir: jobs
@@ -143,51 +143,6 @@ datasets:
   - path: {bench_id}/tasks
     task_names:
 {tasks_yaml}
-"""
-
-
-def render_solve_sh(task_slug: str) -> str:
-    if "gelu" in task_slug:
-        kernel_body = (
-            "c = 0.7978845608028654\n"
-            "    x3 = x * x * x\n"
-            "    inner = c * (x + 0.044715 * x3)\n"
-            "    e2 = tl.exp(2.0 * inner)\n"
-            "    tanh_val = (e2 - 1.0) / (e2 + 1.0)\n"
-            "    y = 0.5 * x * (1.0 + tanh_val)"
-        )
-    else:
-        kernel_body = "y = tl.maximum(x, 0.0)"
-
-    return f"""#!/usr/bin/env bash
-set -euo pipefail
-kb-eval info
-cat << 'EOF' > /workspace/model_new.py
-import torch
-import torch.nn as nn
-import triton
-import triton.language as tl
-
-@triton.jit
-def custom_opt_kernel(x_ptr, y_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
-    pid = tl.program_id(axis=0)
-    offsets = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
-    mask = offsets < n_elements
-    x = tl.load(x_ptr + offsets, mask=mask)
-    {kernel_body}
-    tl.store(y_ptr + offsets, y, mask=mask)
-
-class ModelNew(nn.Module):
-    def __init__(self, *args, **kwargs):
-        super().__init__()
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = torch.empty_like(x)
-        n = x.numel()
-        grid = lambda meta: (triton.cdiv(n, meta["BLOCK_SIZE"]),)
-        custom_opt_kernel[grid](x, y, n, BLOCK_SIZE=2048, num_warps=8)
-        return y
-EOF
-kb-eval bench /workspace/model_new.py || true
 """
 
 
@@ -233,7 +188,8 @@ def build_canonical_task_pool(
             sol_dir = t_dir / "solution"
             env_dir.mkdir(parents=True, exist_ok=True)
             tests_dir.mkdir(parents=True, exist_ok=True)
-            sol_dir.mkdir(parents=True, exist_ok=True)
+            if sol_dir.exists():
+                shutil.rmtree(sol_dir)
 
             (t_dir / "instruction.md").write_text(
                 render_instruction(p.task_slug, lvl, p.problem_id, p.family, ref_code),
@@ -256,9 +212,6 @@ def build_canonical_task_pool(
             test_sh = tests_dir / "test.sh"
             test_sh.write_text(render_test_sh(lvl), encoding="utf-8")
             test_sh.chmod(0o755)
-            solve_sh = sol_dir / "solve.sh"
-            solve_sh.write_text(render_solve_sh(p.task_slug), encoding="utf-8")
-            solve_sh.chmod(0o755)
             count += 1
     return count
 
@@ -299,14 +252,14 @@ Task data, CUDA 12.4 container environments (`kernelbench-harbor:cuda12.4-a100`)
 3. **Adapters**: Point `PYTHONPATH` to `adapters/` and the [shared PenguinHarness adapter](https://github.com/Prism-Shadow/penguin-harness-benchmark/tree/{adapter_sha}/agents):
    ```bash
    export ADAPTER_DIR="/path/to/penguin-harness-benchmark/agents"
-   export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
    ```
 4. **Launch one trial (`-n 1` strict single-GPU serialization)**:
    ```bash
    uvx --from harbor==0.23.0 harbor run -p <benchmark-package-id>/tasks -i <task-slug> \\
      -a penguin_agent:PenguinAgent -m <provider>/<model_id> \\
      --ak thinking=<level> --ak penguin_version=<penguin-version> \\
-     --ak run_timeout=25m --ak max_turns=100 \\
+     --ak run_timeout=15m --ak max_turns=100 \\
      --extra-docker-compose docker/gpu-compose.yaml \\
      --agent-setup-timeout-multiplier 2.5 -k 1 -n 1 --job-name <job-name> -o <jobs-dir> -y
    ```
@@ -410,7 +363,7 @@ Set `ADAPTER_DIR` to the absolute path of the [shared PenguinHarness adapter](ht
 This case does not run in a Workspace. It is a GPU Harbor task: the evaluator runs it in Docker with NVIDIA Container Toolkit, Harbor 0.23.0, and the shared PenguinHarness adapter. Follow the [shared run instructions](https://github.com/Prism-Shadow/penguin-harness-benchmark/blob/main/README.md#running-a-task-for-agents) and {data_repo_url}/blob/{data_commit_sha}/README.md#running-a-task-for-agents from the root of the task data checkout at commit `{data_commit_sha}`:
 
 ```bash
-export PYTHONPATH="$(pwd)/adapters:$ADAPTER_DIR"
+export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
 uvx --from harbor==0.23.0 harbor run -p {bench_id}/tasks -i {task_slug} \\
   -a penguin_agent:PenguinAgent -m <provider>/<model_id> \\
   --ak thinking=<level> --ak penguin_version=<penguin version> \\
@@ -464,8 +417,8 @@ references = [
 ]
 
 [author]
-name = "Prism-Shadow"
-homepage = "https://github.com/Prism-Shadow"
+name = "Huaer02"
+homepage = "https://github.com/Huaer02"
 """
     if pkg_split_dir:
         (pkg_split_dir / "benchmark_config.toml").write_text(bench_cfg, encoding="utf-8")
@@ -493,6 +446,9 @@ def main() -> int:
             "all_standard",
             "full_no_split",
             "rep35_no_split",
+            "probe12_no_split",
+            "core50_no_split",
+            "core100_no_split",
             "rep35_train_rest_test",
             "stratified",
             "custom_json",
@@ -547,6 +503,9 @@ def main() -> int:
                     env_dir = t_dir / "environment"
                     if not t_dir.is_dir():
                         continue
+                    sol_dir = t_dir / "solution"
+                    if sol_dir.exists():
+                        shutil.rmtree(sol_dir)
                     tests_dir.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(verifier_src, tests_dir / "verify_kernel.py")
                     (tests_dir / "verify_kernel.py").chmod(0o755)
@@ -602,10 +561,13 @@ def main() -> int:
             seed=args.seed,
             levels=levels,
         )
-        # Also save additional ratio manifests (20/80, 80/20, rep35_train_rest_test) to splits_dir
+        # Also save additional ratio and nested online self-evolution manifests to splits_dir
         for fname, sp in [
             ("full_no_split.json", spec_full),
             ("rep35_no_split.json", spec_rep35),
+            ("probe12_no_split.json", generate_split_spec(catalog, split_mode="probe12_no_split", levels=levels)),
+            ("core50_no_split.json", generate_split_spec(catalog, split_mode="core50_no_split", levels=levels)),
+            ("core100_no_split.json", generate_split_spec(catalog, split_mode="core100_no_split", levels=levels)),
             ("stratified_full_det.json", spec_strat_full),
             ("stratified_rep35_det.json", spec_strat_rep35),
             (

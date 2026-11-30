@@ -345,13 +345,18 @@ def run_check_or_bench(args: argparse.Namespace, measure_perf: bool) -> int:
                     torch.cuda.synchronize(device=device)
                     del inp_new, model_new
 
-                    if out_ref.shape != out_new.shape:
+                    if not isinstance(out_new, torch.Tensor) or out_ref.shape != out_new.shape:
                         all_correct = False
+                        actual_desc = (
+                            list(out_new.shape)
+                            if isinstance(out_new, torch.Tensor)
+                            else type(out_new).__name__
+                        )
                         trial_reports.append(
                             {
                                 "seed": seed,
                                 "correct": False,
-                                "reason": f"Shape mismatch: expected {list(out_ref.shape)}, got {list(out_new.shape)}",
+                                "reason": f"Shape or type mismatch: expected {list(out_ref.shape)}, got {actual_desc}",
                             }
                         )
                         del out_ref, out_new

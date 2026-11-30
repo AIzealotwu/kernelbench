@@ -1,0 +1,122 @@
+{
+  "split_mode": "probe12_no_split",
+  "regime": "no_split",
+  "base_pool": "full",
+  "train_ratio": null,
+  "sampling": null,
+  "seed": null,
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "summary_counts": {
+    "level1-probe12": 4,
+    "level2-probe12": 4,
+    "level3-probe12": 4
+  },
+  "benchmarks": {
+    "level1-probe12": [
+      {
+        "level": 1,
+        "problem_id": 1,
+        "filename": "1_Square_matrix_multiplication_.py",
+        "task_slug": "level1-001-square-matrix-multiplication",
+        "family": "matmul",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 23,
+        "filename": "23_Softmax.py",
+        "task_slug": "level1-023-softmax",
+        "family": "activation_softmax",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 57,
+        "filename": "57_conv_transposed_2D__square_input__square_kernel.py",
+        "task_slug": "level1-057-conv-transposed-2d-square-input-square-kernel",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 97,
+        "filename": "97_ScaledDotProductAttention.py",
+        "task_slug": "level1-097-scaleddotproductattention",
+        "family": "scan_attention_loss",
+        "in_official_rep35": false
+      }
+    ],
+    "level2-probe12": [
+      {
+        "level": 2,
+        "problem_id": 1,
+        "filename": "1_Conv2D_ReLU_BiasAdd.py",
+        "task_slug": "level2-001-conv2d-relu-biasadd",
+        "family": "conv2d_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 2,
+        "filename": "2_ConvTranspose2d_BiasAdd_Clamp_Scaling_Clamp_Divide.py",
+        "task_slug": "level2-002-convtranspose2d-biasadd-clamp-scaling-clamp-divide",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 18,
+        "filename": "18_Matmul_Sum_Max_AvgPool_LogSumExp_LogSumExp.py",
+        "task_slug": "level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp",
+        "family": "matmul_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 33,
+        "filename": "33_Gemm_Scale_BatchNorm.py",
+        "task_slug": "level2-033-gemm-scale-batchnorm",
+        "family": "gemm_fusion",
+        "in_official_rep35": true
+      }
+    ],
+    "level3-probe12": [
+      {
+        "level": 3,
+        "problem_id": 1,
+        "filename": "1_MLP.py",
+        "task_slug": "level3-001-mlp",
+        "family": "mlp",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 8,
+        "filename": "8_ResNetBasicBlock.py",
+        "task_slug": "level3-008-resnetbasicblock",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 28,
+        "filename": "28_VisionTransformer.py",
+        "task_slug": "level3-028-visiontransformer",
+        "family": "vision_transformer",
+        "in_official_rep35": false
+      },
+      {
+        "level": 3,
+        "problem_id": 43,
+        "filename": "43_MinGPTCausalAttention.py",
+        "task_slug": "level3-043-mingptcausalattention",
+        "family": "attention_sequence_ssm",
+        "in_official_rep35": true
+      }
+    ]
+  }
+}

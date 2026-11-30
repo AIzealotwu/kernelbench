@@ -1,0 +1,426 @@
+{
+  "split_mode": "core50_no_split",
+  "regime": "no_split",
+  "base_pool": "full",
+  "train_ratio": null,
+  "sampling": null,
+  "seed": null,
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "summary_counts": {
+    "level1-core50": 20,
+    "level2-core50": 20,
+    "level3-core50": 10
+  },
+  "benchmarks": {
+    "level1-core50": [
+      {
+        "level": 1,
+        "problem_id": 1,
+        "filename": "1_Square_matrix_multiplication_.py",
+        "task_slug": "level1-001-square-matrix-multiplication",
+        "family": "matmul",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 3,
+        "filename": "3_Batched_matrix_multiplication.py",
+        "task_slug": "level1-003-batched-matrix-multiplication",
+        "family": "matmul",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 6,
+        "filename": "6_Matmul_with_large_K_dimension_.py",
+        "task_slug": "level1-006-matmul-with-large-k-dimension",
+        "family": "matmul",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 18,
+        "filename": "18_Matmul_with_transposed_both.py",
+        "task_slug": "level1-018-matmul-with-transposed-both",
+        "family": "matmul",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 23,
+        "filename": "23_Softmax.py",
+        "task_slug": "level1-023-softmax",
+        "family": "activation_softmax",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 26,
+        "filename": "26_GELU_.py",
+        "task_slug": "level1-026-gelu",
+        "family": "activation_softmax",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 33,
+        "filename": "33_BatchNorm.py",
+        "task_slug": "level1-033-batchnorm",
+        "family": "normalization",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 36,
+        "filename": "36_RMSNorm_.py",
+        "task_slug": "level1-036-rmsnorm",
+        "family": "normalization",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 40,
+        "filename": "40_LayerNorm.py",
+        "task_slug": "level1-040-layernorm",
+        "family": "normalization",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 42,
+        "filename": "42_Max_Pooling_2D.py",
+        "task_slug": "level1-042-max-pooling-2d",
+        "family": "pooling",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 48,
+        "filename": "48_Mean_reduction_over_a_dimension.py",
+        "task_slug": "level1-048-mean-reduction-over-a-dimension",
+        "family": "reduction",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 54,
+        "filename": "54_conv_standard_3D__square_input__square_kernel.py",
+        "task_slug": "level1-054-conv-standard-3d-square-input-square-kernel",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 57,
+        "filename": "57_conv_transposed_2D__square_input__square_kernel.py",
+        "task_slug": "level1-057-conv-transposed-2d-square-input-square-kernel",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 65,
+        "filename": "65_conv_transposed_2D__square_input__asymmetric_kernel.py",
+        "task_slug": "level1-065-conv-transposed-2d-square-input-asymmetric-kernel",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 77,
+        "filename": "77_conv_transposed_3D_square_input_square_kernel___padded____dilated____strided__.py",
+        "task_slug": "level1-077-conv-transposed-3d-square-input-square-kernel-padded-dilated-strided",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 82,
+        "filename": "82_conv_depthwise_2D_square_input_square_kernel.py",
+        "task_slug": "level1-082-conv-depthwise-2d-square-input-square-kernel",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 86,
+        "filename": "86_conv_depthwise_separable_2D.py",
+        "task_slug": "level1-086-conv-depthwise-separable-2d",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 87,
+        "filename": "87_conv_pointwise_2D.py",
+        "task_slug": "level1-087-conv-pointwise-2d",
+        "family": "convolution",
+        "in_official_rep35": true
+      },
+      {
+        "level": 1,
+        "problem_id": 97,
+        "filename": "97_ScaledDotProductAttention.py",
+        "task_slug": "level1-097-scaleddotproductattention",
+        "family": "scan_attention_loss",
+        "in_official_rep35": false
+      },
+      {
+        "level": 1,
+        "problem_id": 100,
+        "filename": "100_HingeLoss.py",
+        "task_slug": "level1-100-hingeloss",
+        "family": "scan_attention_loss",
+        "in_official_rep35": false
+      }
+    ],
+    "level2-core50": [
+      {
+        "level": 2,
+        "problem_id": 1,
+        "filename": "1_Conv2D_ReLU_BiasAdd.py",
+        "task_slug": "level2-001-conv2d-relu-biasadd",
+        "family": "conv2d_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 2,
+        "filename": "2_ConvTranspose2d_BiasAdd_Clamp_Scaling_Clamp_Divide.py",
+        "task_slug": "level2-002-convtranspose2d-biasadd-clamp-scaling-clamp-divide",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 8,
+        "filename": "8_Conv3d_Divide_Max_GlobalAvgPool_BiasAdd_Sum.py",
+        "task_slug": "level2-008-conv3d-divide-max-globalavgpool-biasadd-sum",
+        "family": "conv3d_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 15,
+        "filename": "15_ConvTranspose3d_BatchNorm_Subtract.py",
+        "task_slug": "level2-015-convtranspose3d-batchnorm-subtract",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 18,
+        "filename": "18_Matmul_Sum_Max_AvgPool_LogSumExp_LogSumExp.py",
+        "task_slug": "level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp",
+        "family": "matmul_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 23,
+        "filename": "23_Conv3d_GroupNorm_Mean.py",
+        "task_slug": "level2-023-conv3d-groupnorm-mean",
+        "family": "conv3d_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 28,
+        "filename": "28_BMM_InstanceNorm_Sum_ResidualAdd_Multiply.py",
+        "task_slug": "level2-028-bmm-instancenorm-sum-residualadd-multiply",
+        "family": "bmm_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 33,
+        "filename": "33_Gemm_Scale_BatchNorm.py",
+        "task_slug": "level2-033-gemm-scale-batchnorm",
+        "family": "gemm_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 35,
+        "filename": "35_Conv2d_Subtract_HardSwish_MaxPool_Mish.py",
+        "task_slug": "level2-035-conv2d-subtract-hardswish-maxpool-mish",
+        "family": "conv2d_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 36,
+        "filename": "36_ConvTranspose2d_Min_Sum_GELU_Add.py",
+        "task_slug": "level2-036-convtranspose2d-min-sum-gelu-add",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 43,
+        "filename": "43_Conv3d_Max_LogSumExp_ReLU.py",
+        "task_slug": "level2-043-conv3d-max-logsumexp-relu",
+        "family": "conv3d_fusion",
+        "in_official_rep35": true
+      },
+      {
+        "level": 2,
+        "problem_id": 58,
+        "filename": "58_ConvTranspose3d_LogSumExp_HardSwish_Subtract_Clamp.py",
+        "task_slug": "level2-058-convtranspose3d-logsumexp-hardswish-subtract-clamp",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 59,
+        "filename": "59_Matmul_Swish_Scaling.py",
+        "task_slug": "level2-059-matmul-swish-scaling",
+        "family": "matmul_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 63,
+        "filename": "63_Gemm_ReLU_Divide.py",
+        "task_slug": "level2-063-gemm-relu-divide",
+        "family": "gemm_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 69,
+        "filename": "69_Conv2d_HardSwish_ReLU.py",
+        "task_slug": "level2-069-conv2d-hardswish-relu",
+        "family": "conv2d_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 78,
+        "filename": "78_ConvTranspose3d_Max_Max_Sum.py",
+        "task_slug": "level2-078-convtranspose3d-max-max-sum",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 92,
+        "filename": "92_Conv2d_GroupNorm_Tanh_HardSwish_ResidualAdd_LogSumExp.py",
+        "task_slug": "level2-092-conv2d-groupnorm-tanh-hardswish-residualadd-logsumexp",
+        "family": "conv2d_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 94,
+        "filename": "94_Gemm_BiasAdd_Hardtanh_Mish_GroupNorm.py",
+        "task_slug": "level2-094-gemm-biasadd-hardtanh-mish-groupnorm",
+        "family": "gemm_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 99,
+        "filename": "99_Matmul_GELU_Softmax.py",
+        "task_slug": "level2-099-matmul-gelu-softmax",
+        "family": "matmul_fusion",
+        "in_official_rep35": false
+      },
+      {
+        "level": 2,
+        "problem_id": 100,
+        "filename": "100_ConvTranspose3d_Clamp_Min_Divide.py",
+        "task_slug": "level2-100-convtranspose3d-clamp-min-divide",
+        "family": "conv_transpose_fusion",
+        "in_official_rep35": false
+      }
+    ],
+    "level3-core50": [
+      {
+        "level": 3,
+        "problem_id": 1,
+        "filename": "1_MLP.py",
+        "task_slug": "level3-001-mlp",
+        "family": "mlp",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 5,
+        "filename": "5_AlexNet.py",
+        "task_slug": "level3-005-alexnet",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 8,
+        "filename": "8_ResNetBasicBlock.py",
+        "task_slug": "level3-008-resnetbasicblock",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 11,
+        "filename": "11_VGG16.py",
+        "task_slug": "level3-011-vgg16",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 20,
+        "filename": "20_MobileNetV2.py",
+        "task_slug": "level3-020-mobilenetv2",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 21,
+        "filename": "21_EfficientNetMBConv.py",
+        "task_slug": "level3-021-efficientnetmbconv",
+        "family": "cnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 28,
+        "filename": "28_VisionTransformer.py",
+        "task_slug": "level3-028-visiontransformer",
+        "family": "vision_transformer",
+        "in_official_rep35": false
+      },
+      {
+        "level": 3,
+        "problem_id": 33,
+        "filename": "33_VanillaRNN.py",
+        "task_slug": "level3-033-vanillarnn",
+        "family": "rnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 38,
+        "filename": "38_LSTMBidirectional.py",
+        "task_slug": "level3-038-lstmbidirectional",
+        "family": "rnn",
+        "in_official_rep35": true
+      },
+      {
+        "level": 3,
+        "problem_id": 43,
+        "filename": "43_MinGPTCausalAttention.py",
+        "task_slug": "level3-043-mingptcausalattention",
+        "family": "attention_sequence_ssm",
+        "in_official_rep35": true
+      }
+    ]
+  }
+}

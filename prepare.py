@@ -45,7 +45,17 @@ def main() -> int:
     parser.add_argument(
         "--split-mode",
         default=None,
-        choices=["all_standard", "full_no_split", "rep35_no_split", "rep35_train_rest_test", "stratified", "custom_json"],
+        choices=[
+            "all_standard",
+            "full_no_split",
+            "rep35_no_split",
+            "probe12_no_split",
+            "core50_no_split",
+            "core100_no_split",
+            "rep35_train_rest_test",
+            "stratified",
+            "custom_json",
+        ],
         help="Optional split mode to re-materialize benchmark directories from canonical_tasks/",
     )
     args, extra = parser.parse_known_args()

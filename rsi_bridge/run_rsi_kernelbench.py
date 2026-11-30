@@ -394,7 +394,7 @@ def run_harbor_trial(
 
     env = os.environ.copy()
     env["KB_GPU_ID"] = str(gpu_id)
-    adapter_dirs: list[str] = [str(data_repo_dir / "adapters")]
+    adapter_dirs: list[str] = []
     if env.get("ADAPTER_DIR"):
         for p in env["ADAPTER_DIR"].split(":"):
             if p and p not in adapter_dirs:
@@ -405,6 +405,9 @@ def run_harbor_trial(
     ):
         if Path(fallback_dir).is_dir() and fallback_dir not in adapter_dirs:
             adapter_dirs.append(fallback_dir)
+    local_adapters = str(data_repo_dir / "adapters")
+    if local_adapters not in adapter_dirs:
+        adapter_dirs.append(local_adapters)
     existing_py = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = ":".join(adapter_dirs + ([existing_py] if existing_py else []))
 
@@ -1024,7 +1027,17 @@ def main() -> int:
     parser.add_argument("--level", type=int, choices=[1, 2, 3], default=1, help="KernelBench level (1, 2, or 3)")
     parser.add_argument(
         "--split-mode",
-        choices=["manual_tasks", "full_no_split", "rep35_no_split", "rep35_train_rest_test", "stratified", "custom_json"],
+        choices=[
+            "manual_tasks",
+            "full_no_split",
+            "rep35_no_split",
+            "probe12_no_split",
+            "core50_no_split",
+            "core100_no_split",
+            "rep35_train_rest_test",
+            "stratified",
+            "custom_json",
+        ],
         default="manual_tasks",
         help="Automatic split resolution mode via harbor_kit/split_manager.py (or 'manual_tasks' to use --train-tasks / --test-tasks)",
     )
@@ -1077,10 +1090,16 @@ def main() -> int:
     args.model = apply_api_yaml_config(data_repo_dir, args.api_config, args.model)
 
     # Ensure penguin_agent.host_config is importable for LLMOptimizerClient
-    for fallback_dir in (
-        data_repo_dir.parent / "penguin-harness-benchmark" / "agents",
-        Path.home() / "workspace" / "repos" / "penguin-harness-benchmark" / "agents",
-    ):
+    adapter_sys_candidates: list[Path] = []
+    if os.environ.get("ADAPTER_DIR"):
+        adapter_sys_candidates.extend(Path(p) for p in os.environ["ADAPTER_DIR"].split(":") if p)
+    adapter_sys_candidates.extend(
+        [
+            data_repo_dir.parent / "penguin-harness-benchmark" / "agents",
+            Path.home() / "workspace" / "repos" / "penguin-harness-benchmark" / "agents",
+        ]
+    )
+    for fallback_dir in reversed(adapter_sys_candidates):
         if fallback_dir.is_dir() and str(fallback_dir) not in sys.path:
             sys.path.insert(0, str(fallback_dir))
 
@@ -1122,7 +1141,7 @@ def main() -> int:
             custom_json_path=Path(args.custom_split) if args.custom_split else None,
         )
         benches = spec["benchmarks"]
-        if args.split_mode in ("full_no_split", "rep35_no_split"):
+        if args.split_mode in ("full_no_split", "rep35_no_split", "probe12_no_split", "core50_no_split", "core100_no_split"):
             only_key = next(iter(benches.keys()))
             args.train_tasks = [p["task_slug"] for p in benches[only_key]]
             args.test_tasks = []
