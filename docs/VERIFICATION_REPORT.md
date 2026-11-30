@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **GPU Hardware** | `1 × NVIDIA A100-SXM4-40GB` (`sm_80`, 40 GB HBM2e, 108 SMs) |
 | **Host NVIDIA Driver / CUDA** | Driver `550.163.01` (`nvidia` + `nvidia_uvm` active) · CUDA `12.4` |
-| **Container Runtime Image** | `kernelbench-harbor:cuda12.4-a100` (`PyTorch 2.9.1+cu128`, `Triton 3.5.1`, `nvcc 12.4`, `ninja`) |
+| **Container Runtime Image** | `kernelbench-harbor:cuda12.4-a100` (`Python 3.11.14` stable [upgraded from initial Ubuntu 22.04 `3.11.0rc1` used during Exp 1–11], `PyTorch 2.9.1+cu128`, `Triton 3.5.1`, `nvcc 12.4`, `ninja`) |
 | **Evaluation Harness Runner** | `Harbor 0.23.0` (`uvx --from harbor==0.23.0 harbor run`) |
 | **Target Agent Harnesses (All 5 Verified Live on A100)** | `penguin` (`penguin_agent:PenguinAgent`, Penguin CLI `0.2.20`) · `dsh` (`dsh_agent:DSHAgent`) · `codex` (`codex_agent:CodexAgent`, Codex CLI `0.172.0`) · `claude-code` (`claude_code_agent:ClaudeCodeAgent`, Claude Code CLI `2.1.332`) · `pi` (`pi_agent:PiAgent`, Pi CLI `0.74.2`) |
 | **Model (`<provider>/<model_id>`)** | `penguin-go/deepseek-flash` |

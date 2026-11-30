@@ -13,17 +13,30 @@ ENV DEBIAN_FRONTEND=noninteractive \
     MAX_JOBS="8" \
     CCACHE_DIR="/root/.ccache" \
     CUDA_HOME="/usr/local/cuda" \
-    PATH="/usr/local/cuda/bin:${PATH}" \
-    LD_LIBRARY_PATH="/usr/local/cuda/lib64:${LD_LIBRARY_PATH}"
+    PATH="/usr/local/cuda/bin:/usr/local/bin:${PATH}" \
+    LD_LIBRARY_PATH="/usr/local/cuda/lib64:/usr/local/lib:${LD_LIBRARY_PATH}"
 
-# 1. Install system toolchains, compilers (gcc/g++/clang/ninja/ccache), and utilities
+# 1. Install system toolchains, compilers (gcc/g++/clang/ninja/ccache), utilities, and Python 3.11.14
+ARG PYTHON_VERSION="3.11.14"
 RUN apt-get update -y && apt-get install -y --no-install-recommends \
     git curl wget ca-certificates xz-utils tar unzip jq vim \
     build-essential gcc-11 g++-11 clang ninja-build ccache pkg-config \
-    python3.11 python3.11-dev python3.11-venv python3-pip \
-    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1 \
-    && update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1 \
-    && rm -rf /var/lib/apt/lists/*
+    libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev libffi-dev liblzma-dev uuid-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz" -o /tmp/Python.tgz \
+    && tar -xzf /tmp/Python.tgz -C /tmp \
+    && cd "/tmp/Python-${PYTHON_VERSION}" \
+    && ./configure --prefix=/usr/local --enable-shared --with-ensurepip=install \
+    && make -j"$(nproc)" \
+    && make altinstall \
+    && ldconfig \
+    && ln -sf /usr/local/bin/python3.11 /usr/local/bin/python3 \
+    && ln -sf /usr/local/bin/python3.11 /usr/local/bin/python \
+    && ln -sf /usr/local/bin/pip3.11 /usr/local/bin/pip3 \
+    && ln -sf /usr/local/bin/pip3.11 /usr/local/bin/pip \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/local/bin/python3.11 10 \
+    && update-alternatives --install /usr/bin/python python /usr/local/bin/python3.11 10 \
+    && cd / && rm -rf /tmp/Python.tgz "/tmp/Python-${PYTHON_VERSION}"
 
 # 2. Upgrade pip and install PyTorch 2.9.1 (CUDA 12.x), Triton 3.5.1, and KernelBench dependencies
 RUN python3 -m pip install --upgrade pip setuptools wheel packaging && \

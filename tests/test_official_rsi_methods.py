@@ -404,8 +404,11 @@ class TestOfficialRSIMethods(unittest.TestCase):
         from prepare_harbor_tasks import render_job_yaml
 
         # 1. docker/gpu-compose.yaml must not pin TORCH_CUDA_ARCH_LIST=8.0 (breaks H100/L40S)
+        # and Dockerfile must pin stable Python 3.11.14 (not Ubuntu 22.04 python3.11 3.11.0rc1)
         gpu_compose = (REPO_ROOT / "docker" / "gpu-compose.yaml").read_text(encoding="utf-8")
         self.assertNotIn("TORCH_CUDA_ARCH_LIST=8.0", gpu_compose)
+        dockerfile = (REPO_ROOT / "docker" / "Dockerfile.kernelbench-cuda").read_text(encoding="utf-8")
+        self.assertIn('PYTHON_VERSION="3.11.14"', dockerfile)
 
         # 2. All 18 benchmark job.yaml files must configure GPU compose overlay
         bench_dirs = sorted(REPO_ROOT.glob("penguinharness-benchmark-kernelbench-*"))
