@@ -463,7 +463,7 @@ def main() -> int:
     parser.add_argument("--levels", default="1,2,3")
     parser.add_argument("--custom-split", default=None, help="Path to custom split JSON when --split-mode=custom_json")
     parser.add_argument("--splits-dir", default="splits", help="Directory to export split manifest JSON files")
-    parser.add_argument("--data-repo-url", default="https://github.com/Huaer02/kernelbench")
+    parser.add_argument("--data-repo-url", default="https://github.com/Prism-Shadow/kernelbench")
     parser.add_argument("--data-commit-sha", default=None)
     parser.add_argument("--adapter-commit-sha", default="8a507af0329fed8f9a1baf44d1364b438340c78a")
     args = parser.parse_args()
