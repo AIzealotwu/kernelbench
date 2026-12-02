@@ -97,6 +97,22 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(budget._argv(c,'bench','/candidate.py')[:len(prefix)],prefix)
 
 
+class AdapterBoundaryTests(unittest.TestCase):
+    def test_nonzero_controller_command_cannot_be_silently_ignored(self):
+        import asyncio, importlib.util, sys, types
+        fake=types.SimpleNamespace(IsolatedNativeAgent=object,
+            _load_seed_from_environment=None,_last_json=None,_capture_command=None,_fail_closed_command=None)
+        with patch.dict(sys.modules, {'penguin_agent':types.SimpleNamespace(PenguinAgent=object),
+                                      'isolated_native_agent':fake}):
+            spec=importlib.util.spec_from_file_location('_strict_test',Path(__file__).with_name('strict_native_agent.py'))
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        agent=module.StrictNativeAgent()
+        async def fail(*args,**kwargs): return types.SimpleNamespace(return_code=1)
+        agent.exec_as_root=fail
+        with self.assertRaises(RuntimeError):
+            asyncio.run(agent._checked_root(None,command='failed lock/permission setup'))
+
+
 class CandidatePolicyTests(unittest.TestCase):
     def test_standard_autotune_and_timing_aliases_rejected(self):
         for source in ('@triton.autotune(configs=[])\ndef kernel(): return 0',

@@ -19,6 +19,12 @@ WORKER_UID = 2002
 
 
 class StrictNativeAgent(IsolatedNativeAgent):
+    async def _checked_root(self, environment, *, command, timeout_sec=None):
+        outcome = await self.exec_as_root(environment, command=command, timeout_sec=timeout_sec)
+        if outcome.return_code != 0:
+            raise RuntimeError('Strict boundary controller command failed: rc=' + str(outcome.return_code))
+        return outcome
+
     async def exec_as_agent(self, environment, command, env=None, cwd=None, timeout_sec=None):
         if not getattr(self, '_strict_ready', False):
             raise RuntimeError('CPU-only target boundary has not been installed')
@@ -29,7 +35,7 @@ class StrictNativeAgent(IsolatedNativeAgent):
     async def install(self, environment):
         seed_path, config = _load_seed_from_environment()
         # UID-separated processes are per ephemeral Harbor container, not host users.
-        await self.exec_as_root(environment, command=f'''set -eu
+        await self._checked_root(environment, command=f'''set -eu
 ! getent passwd {SOLVER_UID}
 ! getent passwd {WORKER_UID}
 useradd -u {SOLVER_UID} -m -s /bin/bash kbsolver
@@ -43,7 +49,7 @@ chown {SOLVER_UID}:{SOLVER_UID} /logs/agent
 ''')
         for name in ('gpu_guard.py', 'evaluation_broker.py', 'candidate_budget.py'):
             await environment.upload_file(Path(__file__).with_name(name), ROOT + '/' + name)
-        await self.exec_as_root(environment, command=f'chown -R root:root {ROOT} && chmod 0555 {ROOT}/*.py')
+        await self._checked_root(environment, command=f'chown -R root:root {ROOT} && chmod 0555 {ROOT}/*.py')
         self._strict_ready = True
         await PenguinAgent.install(self, environment)
         # Shared adapter is installed as the solver UID; its server and tool children
@@ -54,7 +60,7 @@ chown {SOLVER_UID}:{SOLVER_UID} /logs/agent
             seed = Path(directory)/'config.json'
             seed.write_text(json.dumps(effective))
             await environment.upload_file(seed, CONFIG)
-        await self.exec_as_root(environment, command=f'''set -eu
+        await self._checked_root(environment, command=f'''set -eu
 chmod 0444 {CONFIG}
 python3 /opt/kernelbench/kb_eval_cli.py info > {ROOT}/info.json
 chmod 0444 {ROOT}/info.json
@@ -67,7 +73,7 @@ nohup python3 {BROKER} serve > {ROOT}/broker.log 2>&1 < /dev/null &
 echo $! > {ROOT}/broker.pid
 ''', timeout_sec=180)
         # Polling the socket is local setup only, not a model/GPU invocation.
-        await self.exec_as_root(environment, command=f'''python3 - <<'CHECK'
+        await self._checked_root(environment, command=f'''python3 - <<'CHECK'
 import pathlib, time
 p=pathlib.Path('{ROOT}/submit.sock')
 for _ in range(100):
@@ -80,7 +86,9 @@ CHECK''', timeout_sec=15)
         if status.get('used') != 0 or status.get('remaining') != config['limit']:
             raise RuntimeError('Invalid durable zero-use budget evidence')
         # Fail closed before any model request if the process can reach CUDA.
-        await self.exec_as_agent(environment, command="python3 -c 'import os,torch; assert os.getuid()==2001; assert not torch.cuda.is_available()'", timeout_sec=30)
+        probe = await self.exec_as_agent(environment, command="python3 -c 'import os,torch; assert os.getuid()==2001; assert not torch.cuda.is_available()'", timeout_sec=30)
+        if probe.return_code != 0:
+            raise RuntimeError('Solver GPU-denial preflight failed')
         self._candidate_budget_config = config
         self._candidate_budget_ready = True
 
@@ -96,8 +104,8 @@ CHECK''', timeout_sec=15)
     async def _finalize_budget(self, environment):
         # Kill leftover solver descendants, close admission, and allow an already
         # reserved evaluator to finish. No post-task candidate is admitted.
-        await self.exec_as_root(environment, command=f'touch {ROOT}/closed; pkill -KILL -u {SOLVER_UID} || true', timeout_sec=30)
-        outcome = await self.exec_as_root(environment, command=(
+        await self._checked_root(environment, command=f'touch {ROOT}/closed; pkill -KILL -u {SOLVER_UID} || true', timeout_sec=30)
+        outcome = await self._checked_root(environment, command=(
             f'python3 {ROOT}/candidate_budget.py --config {CONFIG} --ledger {LEDGER} '
             'finalize /workspace/model_new.py --no-submit'), timeout_sec=210)
         result = _last_json(outcome.stdout)
@@ -107,16 +115,19 @@ CHECK''', timeout_sec=15)
 
     async def _fail_closed(self, environment):
         command = _fail_closed_command().replace('/logs/agent/candidate-budget', LEDGER)
-        await self.exec_as_root(environment, command=command, timeout_sec=30)
+        await self._checked_root(environment, command=command, timeout_sec=30)
 
     async def _capture(self, environment):
         # Root exports the protected ledger after all solver processes have ended.
         logs = str(self.environment_logs_dir)
-        await self.exec_as_root(environment, command=f'''set -eu
+        await self._checked_root(environment, command=f'''set -eu
 pkill -KILL -u {SOLVER_UID} || true
 kill "$(cat {ROOT}/broker.pid)" || true
+pkill -KILL -u {WORKER_UID} || true
+chown root:root /tmp/kernelbench_gpu.lock
+chmod 0600 /tmp/kernelbench_gpu.lock
 rm -rf {shlex.quote(logs + '/candidate-budget')}
 cp -a {LEDGER} {shlex.quote(logs + '/candidate-budget')}
 chown -R root:root {shlex.quote(logs + '/candidate-budget')}
 ''', timeout_sec=30)
-        await self.exec_as_root(environment, command=_capture_command(logs), timeout_sec=30)
+        await self._checked_root(environment, command=_capture_command(logs), timeout_sec=30)
