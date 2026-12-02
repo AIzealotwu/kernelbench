@@ -207,7 +207,7 @@ def _load_seed_from_environment() -> tuple[Path, dict[str, Any]]:
     allowed = {
         'schema', 'stage', 'limit', 'task_slug', 'episode_id',
         'task_budget_total', 'real_cli', 'eval_args', 'timeout_seconds',
-        'real_cli_sha256', 'reference_sha256',
+        'real_cli_sha256', 'reference_sha256', 'worker_prefix',
     }
     unknown = set(config) - allowed
     if unknown:
@@ -226,6 +226,11 @@ def _load_seed_from_environment() -> tuple[Path, dict[str, Any]]:
         raise ValueError('candidate budget seed has an invalid task_slug')
     match = re.match(r'^level([123])-', config['task_slug'])
     expected_eval = {**_FIXED_EVAL_ARGS, 'level': int(match.group(1))} if match else None
+    if 'worker_prefix' in config:
+        if config['worker_prefix'] != ['python3', '-I', '/opt/kb-budget/gpu_guard.py', 'worker', '--']:
+            raise ValueError('Unexpected strict worker launcher')
+        if expected_eval is not None:
+            expected_eval['build_dir'] = '/home/kbworker/build'
     if expected_eval is None or config.get('eval_args') != expected_eval:
         raise ValueError('candidate budget seed changed the fixed task-level evaluator arguments')
     if not isinstance(config.get('episode_id'), str) or not _DIGEST.fullmatch(config['episode_id']):

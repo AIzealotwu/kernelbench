@@ -6,11 +6,7 @@
 # ]
 # ///
 """
-Frozen Harbor execution helper for the native SkillOpt controller.
-
-Derived from rsi_bridge/run_rsi_kernelbench.py; modified for bounded candidate
-submissions, isolated adapter routing, lifecycle cleanup and fail-closed reuse.
-Only run_harbor_trial is used by target_bridge; this is not the public CLI.
+Official RSI (`skillopt`, `skilladam`, `rrsi`) × Multi-Harness Runner for KernelBench on Harbor.
 
 Executes genuine RSI optimization loops via Harbor 0.23.0 (`uvx --from harbor==0.23.0 harbor run` or `harbor run`)
 with zero hardcoded skill patches:

@@ -262,7 +262,8 @@ def build_protocol(args):
                               settings=dict(correctness_seeds=[1001,1002,1003,1004,1005],gpu_exclusive=True,compose_sha256=sha(args.data_repo/'docker/gpu-compose.yaml'))),
                 initial_state=dict(outer_sha256=canonical_sha256(OUTER_READER),target_sha256=canonical_sha256({'AGENTS.md':hashlib.sha256(TARGET_READER.encode()).hexdigest(),'skills/kernelbench-optimization/SKILL.md':hashlib.sha256(BASE_SKILL.encode()).hexdigest()})),
                 source_commit=source_commit, seed_scope='task identity and ordering; no provider seed override; verifier seeds fixed',
-                protocol='native_single_task_online_candidate10_v6_correct_speedup_no_transfer',
+                protocol='native_single_task_online_candidate10_v7_brokered_gpu_no_transfer',
+                execution_boundary='broker_seccomp_v1',
                 optimization_reward='correct_speedup_v1',
                 mechanical_exports='controller-owned history and accepted Skill after sealed bounded native patch and all measurements',
                 rollout_policy='initial selection, one fresh learning rollout, one candidate selection per epoch; no-op candidate reuses initial selection',
@@ -620,7 +621,7 @@ def parser():
     p.add_argument('--install-bundle',type=Path,required=True,help='Offline Penguin CLI Linux x64 bundle')
     p.add_argument('--toolkit-tar',type=Path,required=True,help='Official SkillOpt 0.2.19-rc.1 package archive')
     p.add_argument('--toolkit-dir',type=Path,required=True,help='Extracted official SkillOpt package directory')
-    p.add_argument('--output-dir',type=Path,default=root/'jobs/native-skillopt')
+    p.add_argument('--output-dir',type=Path,default=root/'jobs/native-skillopt-v7')
     p.add_argument('--cli-version',default='0.2.20')
     p.add_argument('--model',default='penguin-go/deepseek-flash')
     p.add_argument('--thinking',choices=['max'],default='max')

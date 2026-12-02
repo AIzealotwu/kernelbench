@@ -217,7 +217,9 @@ def _load_runner(d: dict[str, Any]):
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     module.PREPARE_WORKERS = 1
-    module.HARNESS_IMPORT_PATHS['penguin'] = 'isolated_native_agent:IsolatedNativeAgent'
+    module.HARNESS_IMPORT_PATHS['penguin'] = ('strict_native_agent:StrictNativeAgent'
+        if d.get('protocol_config', {}).get('execution_boundary') == 'broker_seccomp_v1'
+        else 'isolated_native_agent:IsolatedNativeAgent')
     return module
 
 
@@ -281,7 +283,7 @@ def _environment(d, kind=None, seed_path=None):
 
 
 def candidate_config(d, kind):
-    return {'schema':'kernelbench.candidate-budget/v1', 'stage':kind,
+    value = {'schema':'kernelbench.candidate-budget/v1', 'stage':kind,
             'limit':{'initial':3,'rollout':4,'selection':3}[kind],
             'task_slug':d['task_slug'], 'episode_id':d['_task_fingerprint'],
             'task_budget_total':10, 'real_cli':'/opt/kernelbench/kb_eval_cli.py',
@@ -291,6 +293,10 @@ def candidate_config(d, kind):
             'eval_args':{'ref':'/workspace/model.py','backend':'auto','precision':'fp32',
                          'level':int(d['task_slug'][5]),
                          'build_dir':'/root/.cache/torch_extensions/dev_build'}}
+    if d['protocol_config'].get('execution_boundary') == 'broker_seccomp_v1':
+        value['eval_args']['build_dir'] = '/home/kbworker/build'
+        value['worker_prefix'] = ['python3', '-I', '/opt/kb-budget/gpu_guard.py', 'worker', '--']
+    return value
 
 
 def candidate_budget_evidence(measured, d, kind):

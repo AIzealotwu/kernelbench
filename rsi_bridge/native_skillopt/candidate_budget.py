@@ -225,7 +225,7 @@ def _argv(config, command, source=None):
         argv.append(str(source))
     for key, value in config['eval_args'].items():
         argv.extend(['--'+key.replace('_','-'),str(value)])
-    return argv
+    return list(config.get('worker_prefix', [])) + argv
 
 
 def _submit_locked(config, fingerprint, root, ledger, source_path):
@@ -242,6 +242,8 @@ def _submit_locked(config, fingerprint, root, ledger, source_path):
         raise BudgetError('Unjournaled attempt directory exists; manual evidence recovery required')
     directory.mkdir(parents=True)
     atomic_bytes(directory/'source.py', source)
+    if config.get('worker_prefix'):
+        (directory/'source.py').chmod(0o444)
     candidate_identity = {'source_sha256':sha(source),'config_fingerprint':fingerprint}
     request = {'schema':'kernelbench.candidate-request/v1','attempt_id':attempt_id,
                'created_at_utc':now(),'source_original_path':str(source_path.resolve()),
@@ -277,6 +279,8 @@ def _submit_locked(config, fingerprint, root, ledger, source_path):
             stdout, stderr = process.communicate()
             returncode = process.returncode
         error = 'evaluator_interrupted:'+type(exc).__name__
+    if config.get('worker_prefix'):
+        subprocess.run(['pkill', '-KILL', '-u', '2002'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     metric = _metrics(stdout) if not error else None
     if returncode is not None and returncode < 0 and error is None:
         error = 'evaluator_terminated_by_signal'
@@ -334,6 +338,8 @@ def finalize(config_path, ledger_dir, final_path='/workspace/model_new.py', *, a
     config, fingerprint = load_config(config_path)
     final_path = Path(final_path)
     with locked(ledger_dir) as root:
+        if config.get('worker_prefix') and not (root/'ledger.json').is_file():
+            raise BudgetError('Strict broker initialization evidence is missing')
         ledger = _ledger(root, config, fingerprint)
         _require_settled(ledger)
         original_sha = sha(final_path.read_bytes()) if final_path.is_file() else None
@@ -363,6 +369,20 @@ def finalize(config_path, ledger_dir, final_path='/workspace/model_new.py', *, a
             elif completed:
                 chosen = completed[-1]
                 decision = 'fallback_last_admitted_measured_failure'
+            elif config.get('worker_prefix') and not allow_submit:
+                # A real, initialized zero-attempt stage is a measured failure,
+                # never permission to evaluate an unsubmitted draft for free.
+                if original_sha is not None:
+                    atomic_bytes(root/'unsubmitted-final.py', final_path.read_bytes())
+                    final_path.unlink()
+                result = {'schema':'kernelbench.candidate-finalization/v1','status':'completed',
+                          'decision':'no_candidate_submitted','chosen_attempt_id':None,
+                          'source_path':None,'source_sha256':None,'candidate_fingerprint':None,
+                          'final_path':str(final_path.resolve()),'original_final_source_sha256':original_sha,
+                          'copied_back':False,'used':0,'limit':config['limit'],'stage':config['stage'],
+                          'config_fingerprint':fingerprint,'allow_submit':False,'scope':SCOPE}
+                atomic_json(root/'finalization.json', result)
+                return result
             else:
                 raise BudgetError('No admitted measured candidate available for final verifier')
         source_path = root/'attempts'/chosen['attempt_id']/'source.py'
@@ -427,7 +447,15 @@ adversarial security against a process allowed to rewrite the whole directory.
             relative = f'attempts/{entry["attempt_id"]}/{name}'
             manifest[relative] = sha((root/relative).read_bytes())
     chosen = next((row for row in rows if row['attempt_id'] == final.get('chosen_attempt_id')),None)
-    if (chosen is None or chosen['source_sha256'] != final.get('source_sha256') or
+    no_candidate = (bool(expected.get('worker_prefix')) and not rows and
+                    final.get('decision') == 'no_candidate_submitted' and
+                    final.get('allow_submit') is False and
+                    all(final.get(key) is None for key in ('chosen_attempt_id','source_sha256','source_path','candidate_fingerprint')))
+    if no_candidate and final.get('original_final_source_sha256') is not None:
+        manifest['unsubmitted-final.py'] = sha((root/'unsubmitted-final.py').read_bytes())
+        if manifest['unsubmitted-final.py'] != final['original_final_source_sha256']:
+            raise BudgetError('Unsubmitted draft quarantine changed')
+    if not no_candidate and (chosen is None or chosen['source_sha256'] != final.get('source_sha256') or
             chosen['candidate_fingerprint'] != final.get('candidate_fingerprint')):
         raise BudgetError('Final source was not admitted and measured')
     for name in ('ledger.json','finalization.json'):
@@ -435,7 +463,8 @@ adversarial security against a process allowed to rewrite the whole directory.
     return {'complete':True,'stage':expected['stage'],'limit':expected['limit'],
             'used':len(rows),'remaining':expected['limit']-len(rows),'ledger_sha256':manifest['ledger.json'],
             'manifest_sha256':sha(canonical(manifest)),'artifact_manifest':manifest,
-            'final_source_sha256':chosen['source_sha256'],'final_attempt_id':chosen['attempt_id'],
+            'final_source_sha256':chosen['source_sha256'] if chosen else None,
+            'final_attempt_id':chosen['attempt_id'] if chosen else None,
             'attempts':rows,'finalization':final,'config_fingerprint':fingerprint,'scope':SCOPE}
 
 

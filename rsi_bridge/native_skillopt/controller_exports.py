@@ -333,10 +333,20 @@ def _preflight(episode, result):
                 'Target max-thinking evidence is incomplete')
         for path in _trace_files(trial/'agent/penguin/traces'):
             source(path)
-        source(m['candidate_source_path'], m['candidate_source_sha256'])
         capture = patch.object_at(source(m['candidate_capture_record_path']))
-        require(capture.get('status') == 'captured' and capture.get('sha256') == m['candidate_source_sha256'] and
-                capture.get('stage') == 'after_target_before_verifier', 'Final target source capture is unverified')
+        no_candidate = (request['protocol_config'].get('execution_boundary') == 'broker_seccomp_v1' and
+                        (m.get('candidate_budget', {}).get('finalization', {}).get('decision') == 'no_candidate_submitted' or
+                         (m.get('reused_from') == 'initial-r00' and measured.get('initial', {}).get('candidate_budget', {}).get('finalization', {}).get('decision') == 'no_candidate_submitted')))
+        if no_candidate:
+            require(m['candidate_source_path'] is None and m['candidate_source_sha256'] is None and
+                    m['reward'] == 0 and m['compiled'] is False and m['correctness'] is False and
+                    capture.get('status') == 'missing' and capture.get('sha256') is None,
+                    'Zero-submission stage must have no source and zero reward')
+        else:
+            source(m['candidate_source_path'], m['candidate_source_sha256'])
+            require(capture.get('status') == 'captured' and capture.get('sha256') == m['candidate_source_sha256'],
+                    'Final target source capture is unverified')
+        require(capture.get('stage') == 'after_target_before_verifier', 'Final capture stage is unverified')
         cost = m.get('target_cost', {})
         require(cost.get('complete') is True and type(cost.get('cost_usd')) in (int, float) and
                 math.isfinite(cost['cost_usd']) and cost['cost_usd'] >= 0, 'Target API cost is not complete')

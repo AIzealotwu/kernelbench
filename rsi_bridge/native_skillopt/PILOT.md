@@ -1,5 +1,12 @@
 # v6 two-task GPU pilot
 
+> **Candidate-limit audit correction (2026-12-02):** later trajectory review
+> found manual GPU tuning scripts outside `kb-eval submit` in both v6 pilots.
+> The final timings below are actual measurements, but the recorded submission
+> counts do not bound all tested candidates. These runs are historical results,
+> not compliant evidence for v7's brokered source-submission limit. The new
+> isolation protocol uses a separate fingerprint and requires fresh runs.
+
 Completed on 2026-12-02 (UTC+08:00), before packaging this PR. Both tasks passed
 controller certification, including native patch-call evidence, candidate-budget
 accounting and sealed Skill acceptance. This is a two-task smoke test, not a

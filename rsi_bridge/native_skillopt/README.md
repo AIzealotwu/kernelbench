@@ -1,7 +1,7 @@
 # Native single-task SkillOpt with uncapped speedup reward
 
-This opt-in runner packages the v6 protocol exercised by the two-task GPU pilot
-in [PILOT.md](PILOT.md). It leaves the existing RSI entry point and Harbor reward
+This opt-in runner implements the v7 brokered GPU protocol. The historical v6
+pilot in [PILOT.md](PILOT.md) does not establish a strict GPU candidate limit. It leaves the existing RSI entry point and Harbor reward
 format unchanged. `native_runner.py` is the entry point; the other modules are
 its execution, evidence and recovery helpers.
 
@@ -49,6 +49,35 @@ These are experiment budgets, not the existing runner's per-level defaults.
 greater than p; geometric mean speedup includes positive correct measurements.
 Best observed kernel performance and the retained Skill's reward are recorded
 separately.
+
+## GPU submission boundary
+
+The solver runs as UID 2001 with dropped capabilities, `no_new_privs`, and an
+inherited seccomp filter that denies GPU device ioctls. Its shell, Python
+subprocesses, and environment-variable changes cannot directly access CUDA.
+A root-owned Unix-socket broker accepts source bytes only, reserves the 3/4/3
+quota before evaluation, and stores immutable snapshots and a protected ledger.
+The GPU evaluator runs as a different UID (2002), cannot write that ledger or
+submit another request, and cannot create Internet sockets. It can use Unix
+sockets required by the CUDA runtime. Leftover worker processes are terminated.
+
+Standard candidate-internal autotuning/timing APIs (`triton.autotune`, Triton
+benchmark helpers, common Python timers and CUDA Events) are rejected and charged
+as failed submissions. The agent is instructed to submit one fixed strategy,
+with shape-based dispatch allowed. This is a bound on admitted source evaluations,
+not a proof that arbitrary Python/CUDA code contains only one semantic algorithm:
+custom hidden tuning can evade an AST screen. Do not describe it as a complete
+hostile-code sandbox or a universally proven parameter-search bound.
+
+Each stage starts with a durable empty ledger. A genuine zero-submission stage
+scores zero, quarantines any unsubmitted final draft, and performs no free
+candidate evaluation. A missing ledger or unfinished evaluation remains an
+infrastructure failure. Final verification rechecks the selected admitted source;
+normal warmup, correctness trials and timing repeats do not create new candidates.
+
+Requires Linux x86_64 and `libseccomp.so.2` inside the task image. Installation
+fails before model calls if the solver GPU-denial preflight fails. Legacy v6
+artifacts remain under their original fingerprint and are never reused as v7.
 
 ## Prerequisites
 
@@ -100,7 +129,7 @@ python3 rsi_bridge/native_skillopt/native_runner.py \
 
 Add `--execute` for the paid two-task pilot. Omit `--tasks` for the 35-task batch.
 The default data repository and helper paths resolve from this checkout, and
-outputs go under `jobs/native-skillopt/<protocol-fingerprint>/`. Use
+outputs go under `jobs/native-skillopt-v7/<protocol-fingerprint>/`. Use
 `--host-config-root` if the credentials are not in `~/.penguin/data`.
 
 Reissuing the same command reuses only fully certified, hash-matching results.
@@ -132,6 +161,6 @@ python3 -B -m unittest discover -s tests -p 'test_official_rsi_methods.py'
 The frozen `target_execution.py` retains the tested Harbor helper's source and
 compatibility definitions. The native bridge invokes only `run_harbor_trial`,
 forces serial execution and overrides the Penguin adapter with
-`isolated_native_agent:IsolatedNativeAgent`. It does not use the helper's
+`strict_native_agent:StrictNativeAgent`. It does not use the helper's
 standalone multi-harness CLI. `--legacy-runner-dir` defaults to this repository's
 `rsi_bridge` for shared imports and provenance.
