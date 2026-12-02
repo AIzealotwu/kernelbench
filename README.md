@@ -1,4 +1,4 @@
-# KernelBench Harbor Tasks (`penguinharness-benchmark-kernelbench-*`)
+# KernelBench Harbor Tasks (`kernelbench-*`)
 
 Task data, CUDA/Triton container environment, isolated 6-layer GPU verifier, and evaluation splits for [ScalingIntelligence/KernelBench](https://github.com/ScalingIntelligence/KernelBench) ([arXiv:2502.10517](https://arxiv.org/abs/2502.10517)) integrated with [PenguinHarness](https://github.com/Prism-Shadow/penguin-harness) and [Harbor 0.23.0](https://github.com/harbor-framework/harbor).
 
@@ -16,23 +16,23 @@ Each package ID has a corresponding directory at the root of this repository con
 
 | Package Directory | Level | Tasks | Description |
 | :--- | :---: | :---: | :--- |
-| [`penguinharness-benchmark-kernelbench-level1`](penguinharness-benchmark-kernelbench-level1/README.md) | Level 1 | 100 | Single-kernel operators (`matmul`, `conv`, `activations`, `norms`, `reductions`, `losses`) |
-| [`penguinharness-benchmark-kernelbench-level2`](penguinharness-benchmark-kernelbench-level2/README.md) | Level 2 | 100 | Multi-operator fusion sequences (`Gemm/Conv + Bias + Activation + Normalization/Pool`) |
-| [`penguinharness-benchmark-kernelbench-level3`](penguinharness-benchmark-kernelbench-level3/README.md) | Level 3 | 50 | End-to-end neural network architectures (`MLP`, `ResNet`, `MobileNet`, `GPT/Attention`, `Mamba`) |
-| [`penguinharness-benchmark-kernelbench-level1-rep`](penguinharness-benchmark-kernelbench-level1-rep/README.md) | Level 1 | 18 | Official 35-problem representative subset — Level 1 |
-| [`penguinharness-benchmark-kernelbench-level2-rep`](penguinharness-benchmark-kernelbench-level2-rep/README.md) | Level 2 | 8 | Official 35-problem representative subset — Level 2 |
-| [`penguinharness-benchmark-kernelbench-level3-rep`](penguinharness-benchmark-kernelbench-level3-rep/README.md) | Level 3 | 9 | Official 35-problem representative subset — Level 3 |
+| [`kernelbench-level1`](kernelbench-level1/README.md) | Level 1 | 100 | Single-kernel operators (`matmul`, `conv`, `activations`, `norms`, `reductions`, `losses`) |
+| [`kernelbench-level2`](kernelbench-level2/README.md) | Level 2 | 100 | Multi-operator fusion sequences (`Gemm/Conv + Bias + Activation + Normalization/Pool`) |
+| [`kernelbench-level3`](kernelbench-level3/README.md) | Level 3 | 50 | End-to-end neural network architectures (`MLP`, `ResNet`, `MobileNet`, `GPT/Attention`, `Mamba`) |
+| [`kernelbench-level1-rep`](kernelbench-level1-rep/README.md) | Level 1 | 18 | Official 35-problem representative subset — Level 1 |
+| [`kernelbench-level2-rep`](kernelbench-level2-rep/README.md) | Level 2 | 8 | Official 35-problem representative subset — Level 2 |
+| [`kernelbench-level3-rep`](kernelbench-level3-rep/README.md) | Level 3 | 9 | Official 35-problem representative subset — Level 3 |
 
 ### 2. Regime B — Train / Held-Out Test Splits for RSI Self-Evolution
 
 | Train Package Directory | Test Package Directory | Level | Train / Test Tasks | Split Rule |
 | :--- | :--- | :---: | :---: | :--- |
-| [`penguinharness-benchmark-kernelbench-level1-train`](penguinharness-benchmark-kernelbench-level1-train/README.md) | [`penguinharness-benchmark-kernelbench-level1-test`](penguinharness-benchmark-kernelbench-level1-test/README.md) | Level 1 | 50 / 50 | Operator-family stratified `50:50` |
-| [`penguinharness-benchmark-kernelbench-level2-train`](penguinharness-benchmark-kernelbench-level2-train/README.md) | [`penguinharness-benchmark-kernelbench-level2-test`](penguinharness-benchmark-kernelbench-level2-test/README.md) | Level 2 | 50 / 50 | Operator-family stratified `50:50` |
-| [`penguinharness-benchmark-kernelbench-level3-train`](penguinharness-benchmark-kernelbench-level3-train/README.md) | [`penguinharness-benchmark-kernelbench-level3-test`](penguinharness-benchmark-kernelbench-level3-test/README.md) | Level 3 | 25 / 25 | Operator-family stratified `50:50` |
-| [`penguinharness-benchmark-kernelbench-level1-rep-train`](penguinharness-benchmark-kernelbench-level1-rep-train/README.md) | [`penguinharness-benchmark-kernelbench-level1-rep-test`](penguinharness-benchmark-kernelbench-level1-rep-test/README.md) | Level 1 | 9 / 9 | Official representative stratified `50:50` |
-| [`penguinharness-benchmark-kernelbench-level2-rep-train`](penguinharness-benchmark-kernelbench-level2-rep-train/README.md) | [`penguinharness-benchmark-kernelbench-level2-rep-test`](penguinharness-benchmark-kernelbench-level2-rep-test/README.md) | Level 2 | 4 / 4 | Official representative stratified `50:50` |
-| [`penguinharness-benchmark-kernelbench-level3-rep-train`](penguinharness-benchmark-kernelbench-level3-rep-train/README.md) | [`penguinharness-benchmark-kernelbench-level3-rep-test`](penguinharness-benchmark-kernelbench-level3-rep-test/README.md) | Level 3 | 4 / 5 | Official representative stratified `50:50` |
+| [`kernelbench-level1-train`](kernelbench-level1-train/README.md) | [`kernelbench-level1-test`](kernelbench-level1-test/README.md) | Level 1 | 50 / 50 | Operator-family stratified `50:50` |
+| [`kernelbench-level2-train`](kernelbench-level2-train/README.md) | [`kernelbench-level2-test`](kernelbench-level2-test/README.md) | Level 2 | 50 / 50 | Operator-family stratified `50:50` |
+| [`kernelbench-level3-train`](kernelbench-level3-train/README.md) | [`kernelbench-level3-test`](kernelbench-level3-test/README.md) | Level 3 | 25 / 25 | Operator-family stratified `50:50` |
+| [`kernelbench-level1-rep-train`](kernelbench-level1-rep-train/README.md) | [`kernelbench-level1-rep-test`](kernelbench-level1-rep-test/README.md) | Level 1 | 9 / 9 | Official representative stratified `50:50` |
+| [`kernelbench-level2-rep-train`](kernelbench-level2-rep-train/README.md) | [`kernelbench-level2-rep-test`](kernelbench-level2-rep-test/README.md) | Level 2 | 4 / 4 | Official representative stratified `50:50` |
+| [`kernelbench-level3-rep-train`](kernelbench-level3-rep-train/README.md) | [`kernelbench-level3-rep-test`](kernelbench-level3-rep-test/README.md) | Level 3 | 4 / 5 | Official representative stratified `50:50` |
 
 ---
 
@@ -110,7 +110,7 @@ export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
 
 # Run one task on GPU 0 (default single-GPU serialization, -n 1)
 uvx --from harbor==0.23.0 harbor run \
-  -p penguinharness-benchmark-kernelbench-level1-rep-test/tasks \
+  -p kernelbench-level1-rep-test/tasks \
   -i level1-001-square-matrix-multiplication \
   -a penguin_agent:PenguinAgent \
   -m penguin-go/deepseek-flash \
@@ -122,7 +122,7 @@ uvx --from harbor==0.23.0 harbor run \
 
 # Or run a whole benchmark package via its job.yaml (already includes docker/gpu-compose.yaml)
 uvx --from harbor==0.23.0 harbor run \
-  -c penguinharness-benchmark-kernelbench-level1-rep/job.yaml \
+  -c kernelbench-level1-rep/job.yaml \
   --job-name kernelbench-level1-rep-attempt-1 -y
 ```
 
@@ -150,8 +150,8 @@ uv run rsi_bridge/run_rsi_kernelbench.py \
 # Direct Prism-Shadow benchmark IDs with 3-attempt held-out evaluation (RFC-0002)
 uv run rsi_bridge/run_rsi_kernelbench.py \
   --method skillopt --harness penguin --model penguin-go/deepseek-flash \
-  --train-benchmark penguinharness-benchmark-kernelbench-level1-rep-train \
-  --test-benchmark penguinharness-benchmark-kernelbench-level1-rep-test \
+  --train-benchmark kernelbench-level1-rep-train \
+  --test-benchmark kernelbench-level1-rep-test \
   --rounds 2 --test-attempts 3 --output-dir jobs/rsi_skillopt_l1_rep_rfc0002
 
 # Official 35 Representative as Train -> Remaining 215 as Held-Out Test (rep35_train_rest_test)

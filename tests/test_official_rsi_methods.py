@@ -421,7 +421,7 @@ class TestOfficialRSIMethods(unittest.TestCase):
         self.assertFalse(any((REPO_ROOT / "canonical_tasks").glob("*/solution")))
 
         # 2. All 18 benchmark job.yaml files must configure GPU compose overlay and ADAPTER_DIR-first PYTHONPATH
-        bench_dirs = sorted(REPO_ROOT.glob("penguinharness-benchmark-kernelbench-*"))
+        bench_dirs = sorted(REPO_ROOT.glob("kernelbench-*"))
         self.assertEqual(len(bench_dirs), 18)
         for b_dir in bench_dirs:
             job_text = (b_dir / "job.yaml").read_text(encoding="utf-8")
@@ -432,10 +432,10 @@ class TestOfficialRSIMethods(unittest.TestCase):
             )
             self.assertIn('PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"', job_text)
             self.assertFalse(any((b_dir / "tasks").glob("*/solution")))
-        self.assertIn("extra_docker_compose", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
-        self.assertIn("run_timeout: 15m", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
-        self.assertIn("run_timeout: 25m", render_job_yaml("penguinharness-benchmark-kernelbench-level2", ["t1"], level=2))
-        self.assertIn("time_budget_note:", render_job_yaml("penguinharness-benchmark-kernelbench-level1", ["t1"], level=1))
+        self.assertIn("extra_docker_compose", render_job_yaml("kernelbench-level1", ["t1"], level=1))
+        self.assertIn("run_timeout: 15m", render_job_yaml("kernelbench-level1", ["t1"], level=1))
+        self.assertIn("run_timeout: 25m", render_job_yaml("kernelbench-level2", ["t1"], level=2))
+        self.assertIn("time_budget_note:", render_job_yaml("kernelbench-level1", ["t1"], level=1))
         sample_inst = (REPO_ROOT / "canonical_tasks" / "level1-001-square-matrix-multiplication" / "instruction.md").read_text(encoding="utf-8")
         self.assertNotIn("Execution & Workflow Discipline", sample_inst)
         self.assertNotIn("/opt/kernelbench/", sample_inst)
@@ -453,7 +453,7 @@ class TestOfficialRSIMethods(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             pkg_dirs = sorted(p for p in pkg_out.iterdir() if p.is_dir())
             self.assertEqual(len(pkg_dirs), 18)
-            sample_pkg = pkg_out / "penguinharness-benchmark-kernelbench-level1-rep"
+            sample_pkg = pkg_out / "kernelbench-level1-rep"
             b_cfg_text = (sample_pkg / "benchmark_config.toml").read_text(encoding="utf-8")
             m_bid = re.search(r'^id\s*=\s*"([^"]+)"', b_cfg_text, re.MULTILINE)
             self.assertIsNotNone(m_bid)
@@ -527,7 +527,7 @@ class TestOfficialRSIMethods(unittest.TestCase):
         self.assertIsNone(parse_duration_sec("unlimited"))
 
         split_lbl, slugs, lvl = resolve_benchmark_tasks(
-            REPO_ROOT, "penguinharness-benchmark-kernelbench-level2-rep-train"
+            REPO_ROOT, "kernelbench-level2-rep-train"
         )
         self.assertEqual(split_lbl, "level2-rep-train")
         self.assertEqual(len(slugs), 4)
@@ -584,8 +584,8 @@ class TestOfficialRSIMethods(unittest.TestCase):
                 run_timeout="15m",
                 regime="split_train_test",
                 split_mode="manual_tasks",
-                train_benchmark_id="penguinharness-benchmark-kernelbench-level2-rep-train",
-                test_benchmark_id="penguinharness-benchmark-kernelbench-level2-rep-test",
+                train_benchmark_id="kernelbench-level2-rep-train",
+                test_benchmark_id="kernelbench-level2-rep-test",
                 steps_history=[
                     {
                         "step": 1,

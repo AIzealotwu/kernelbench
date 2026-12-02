@@ -316,7 +316,7 @@ def run_harbor_trial(
     job_name: str,
     gpu_id: str = "0",
 ) -> TrialMeasurement:
-    bench_id = f"penguinharness-benchmark-kernelbench-{split_name}"
+    bench_id = f"kernelbench-{split_name}"
     canonical_tasks_path = data_repo_dir / "canonical_tasks"
     if (canonical_tasks_path / task_slug).exists():
         tasks_path = canonical_tasks_path
@@ -767,12 +767,15 @@ def detect_gpu_hardware_summary(gpu_ids: list[str], trials: list[TrialMeasuremen
 def resolve_benchmark_tasks(data_repo_dir: Path, bench_arg: str) -> tuple[str, list[str], int | None]:
     """Resolve a Prism-Shadow benchmark ID or split key into (split_label, task_slugs, inferred_level)."""
     clean = bench_arg.strip().rstrip("/")
-    if clean.startswith("penguinharness-benchmark-kernelbench-"):
+    if clean.startswith("kernelbench-"):
         bench_id = clean
+        split_label = clean[len("kernelbench-") :]
+    elif clean.startswith("penguinharness-benchmark-kernelbench-"):
         split_label = clean[len("penguinharness-benchmark-kernelbench-") :]
+        bench_id = f"kernelbench-{split_label}"
     else:
         split_label = clean
-        bench_id = f"penguinharness-benchmark-kernelbench-{split_label}"
+        bench_id = f"kernelbench-{split_label}"
 
     tasks_dir = data_repo_dir / bench_id / "tasks"
     if not tasks_dir.is_dir():
@@ -1050,12 +1053,12 @@ def main() -> int:
     parser.add_argument(
         "--train-benchmark",
         default=None,
-        help="Optional Prism-Shadow benchmark ID or split key for training (e.g. penguinharness-benchmark-kernelbench-level1-rep-train)",
+        help="Optional Prism-Shadow benchmark ID or split key for training (e.g. kernelbench-level1-rep-train)",
     )
     parser.add_argument(
         "--test-benchmark",
         default=None,
-        help="Optional Prism-Shadow benchmark ID or split key for held-out testing (e.g. penguinharness-benchmark-kernelbench-level1-rep-test)",
+        help="Optional Prism-Shadow benchmark ID or split key for held-out testing (e.g. kernelbench-level1-rep-test)",
     )
     parser.add_argument("--train-tasks", nargs="+", default=["level1-019-relu"])
     parser.add_argument("--test-tasks", nargs="*", default=["level1-026-gelu"])
@@ -1838,8 +1841,8 @@ def main() -> int:
         gpu_ids,
         (final_test_attempts[0] if final_test_attempts else []) + best_trials,
     )
-    train_bench_id = f"penguinharness-benchmark-kernelbench-{train_split_label}"
-    test_bench_id = f"penguinharness-benchmark-kernelbench-{test_split_label}" if args.test_tasks else train_bench_id
+    train_bench_id = f"kernelbench-{train_split_label}"
+    test_bench_id = f"kernelbench-{test_split_label}" if args.test_tasks else train_bench_id
     rfc_export_root = Path(args.export_rfc0002_dir).resolve() if args.export_rfc0002_dir else (out_dir / "rfc0002")
     default_exp_id = args.experiment_id or f"kernelbench-l{args.level}-{args.method}-{args.harness}-{now_utc[:10]}"
     rfc_exp_dir = export_rfc0002_bundle(

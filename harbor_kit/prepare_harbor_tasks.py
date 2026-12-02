@@ -223,23 +223,23 @@ Task data, CUDA 12.4 container environments (`kernelbench-harbor:cuda12.4-a100`)
 
 ### 1. Regime A Packages (In-Place Self-Evolution / Standard Benchmark — No Train/Test Split)
 - **Full 250 Suite (Level-Separated)**:
-  - `penguinharness-benchmark-kernelbench-level1` (100 tasks: single-kernel operators)
-  - `penguinharness-benchmark-kernelbench-level2` (100 tasks: multi-operator fusion)
-  - `penguinharness-benchmark-kernelbench-level3` (50 tasks: full model architectures)
+  - `kernelbench-level1` (100 tasks: single-kernel operators)
+  - `kernelbench-level2` (100 tasks: multi-operator fusion)
+  - `kernelbench-level3` (50 tasks: full model architectures)
 - **Official 35 Representative Suite (Level-Separated)**:
-  - `penguinharness-benchmark-kernelbench-level1-rep` (18 tasks)
-  - `penguinharness-benchmark-kernelbench-level2-rep` (8 tasks)
-  - `penguinharness-benchmark-kernelbench-level3-rep` (9 tasks)
+  - `kernelbench-level1-rep` (18 tasks)
+  - `kernelbench-level2-rep` (8 tasks)
+  - `kernelbench-level3-rep` (9 tasks)
 
 ### 2. Regime B Packages (Train Evolution -> Held-Out Test Generalization — Level-Separated)
 - **Full 250 Stratified Split (`50:50` deterministic default; `20:80`, `80:20`, and `rep35_train_rest_test` in `splits/`)**:
-  - `penguinharness-benchmark-kernelbench-level1-train` (50) & `penguinharness-benchmark-kernelbench-level1-test` (50)
-  - `penguinharness-benchmark-kernelbench-level2-train` (50) & `penguinharness-benchmark-kernelbench-level2-test` (50)
-  - `penguinharness-benchmark-kernelbench-level3-train` (25) & `penguinharness-benchmark-kernelbench-level3-test` (25)
+  - `kernelbench-level1-train` (50) & `kernelbench-level1-test` (50)
+  - `kernelbench-level2-train` (50) & `kernelbench-level2-test` (50)
+  - `kernelbench-level3-train` (25) & `kernelbench-level3-test` (25)
 - **Official 35 Representative Stratified Split (`50:50` deterministic)**:
-  - `penguinharness-benchmark-kernelbench-level1-rep-train` (9) & `penguinharness-benchmark-kernelbench-level1-rep-test` (9)
-  - `penguinharness-benchmark-kernelbench-level2-rep-train` (4) & `penguinharness-benchmark-kernelbench-level2-rep-test` (4)
-  - `penguinharness-benchmark-kernelbench-level3-rep-train` (4) & `penguinharness-benchmark-kernelbench-level3-rep-test` (5)
+  - `kernelbench-level1-rep-train` (9) & `kernelbench-level1-rep-test` (9)
+  - `kernelbench-level2-rep-train` (4) & `kernelbench-level2-rep-test` (4)
+  - `kernelbench-level3-rep-train` (4) & `kernelbench-level3-rep-test` (5)
 
 ## Running a task (for agents)
 
@@ -314,7 +314,7 @@ def materialize_benchmark_split(
     adapter_commit_sha: str,
     now_iso: str,
 ) -> str:
-    bench_id = f"penguinharness-benchmark-kernelbench-{split_key}"
+    bench_id = f"kernelbench-{split_key}"
     data_split_dir = output_data_dir / bench_id
     pkg_split_dir = (output_packages_dir / bench_id) if output_packages_dir else None
     tasks_dir = data_split_dir / "tasks"
@@ -403,8 +403,8 @@ gpus = 1
         (case_dir / "task_config.toml").write_text(task_cfg, encoding="utf-8")
 
     bench_cfg = f"""id = "{bench_id}"
-title = "PenguinHarness KernelBench ({split_key})"
-title_zh = "PenguinHarness KernelBench GPU 算子优化评测集（{split_key}）"
+title = "KernelBench ({split_key})"
+title_zh = "KernelBench GPU 算子优化评测集（{split_key}）"
 description = "GPU kernel generation and optimization benchmark ({split_key}, {len(task_slugs)} tasks) adapted from ScalingIntelligence/KernelBench for multi-turn agent harnesses and RSI evaluation on NVIDIA A100/H100."
 description_zh = "基于 ScalingIntelligence/KernelBench 适配的 GPU 算子生成与优化基准（{split_key}，共 {len(task_slugs)} 题），支持多轮交互编译剖析与跨 Harness 自进化评测。"
 version = "0.2.0"

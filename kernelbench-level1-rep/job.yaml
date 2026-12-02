@@ -1,0 +1,43 @@
+# Harbor job config: kernelbench-level1-rep (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
+# Run from the repository root with the model configured in PenguinHarness (see README.md):
+#   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+#   uvx --from harbor==0.23.0 harbor run -c kernelbench-level1-rep/job.yaml --job-name kernelbench-level1-rep-attempt-1 -y
+# Single-GPU deterministic timing requires n_concurrent_trials: 1.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+environment:
+  extra_docker_compose:
+    - docker/gpu-compose.yaml
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: penguin-go/deepseek-flash
+    override_timeout_sec: 1200
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: max
+      penguin_version: "0.2.20"
+      run_timeout: 15m
+      max_turns: 100
+      time_budget_note: "Your run is stopped after 15m of wall-clock time (or 100 turns); whatever /workspace/model_new.py holds at that point is graded. Write a first complete answer early and refine it."
+datasets:
+  - path: kernelbench-level1-rep/tasks
+    task_names:
+      - level1-001-square-matrix-multiplication
+      - level1-003-batched-matrix-multiplication
+      - level1-006-matmul-with-large-k-dimension
+      - level1-018-matmul-with-transposed-both
+      - level1-023-softmax
+      - level1-026-gelu
+      - level1-033-batchnorm
+      - level1-036-rmsnorm
+      - level1-040-layernorm
+      - level1-042-max-pooling-2d
+      - level1-048-mean-reduction-over-a-dimension
+      - level1-054-conv-standard-3d-square-input-square-kernel
+      - level1-057-conv-transposed-2d-square-input-square-kernel
+      - level1-065-conv-transposed-2d-square-input-asymmetric-kernel
+      - level1-077-conv-transposed-3d-square-input-square-kernel-padded-dilated-strided
+      - level1-082-conv-depthwise-2d-square-input-square-kernel
+      - level1-086-conv-depthwise-separable-2d
+      - level1-087-conv-pointwise-2d

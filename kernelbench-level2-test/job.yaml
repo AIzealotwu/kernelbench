@@ -1,0 +1,75 @@
+# Harbor job config: kernelbench-level2-test (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
+# Run from the repository root with the model configured in PenguinHarness (see README.md):
+#   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+#   uvx --from harbor==0.23.0 harbor run -c kernelbench-level2-test/job.yaml --job-name kernelbench-level2-test-attempt-1 -y
+# Single-GPU deterministic timing requires n_concurrent_trials: 1.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+environment:
+  extra_docker_compose:
+    - docker/gpu-compose.yaml
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: penguin-go/deepseek-flash
+    override_timeout_sec: 1800
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: max
+      penguin_version: "0.2.20"
+      run_timeout: 25m
+      max_turns: 100
+      time_budget_note: "Your run is stopped after 25m of wall-clock time (or 100 turns); whatever /workspace/model_new.py holds at that point is graded. Write a first complete answer early and refine it."
+datasets:
+  - path: kernelbench-level2-test/tasks
+    task_names:
+      - level2-001-conv2d-relu-biasadd
+      - level2-003-convtranspose3d-sum-layernorm-avgpool-gelu
+      - level2-007-conv3d-relu-leakyrelu-gelu-sigmoid-biasadd
+      - level2-010-convtranspose2d-maxpool-hardtanh-mean-tanh
+      - level2-012-gemm-multiply-leakyrelu
+      - level2-013-convtranspose3d-mean-add-softmax-tanh-scaling
+      - level2-016-convtranspose2d-mish-add-hardtanh-scaling
+      - level2-017-conv2d-instancenorm-divide
+      - level2-018-matmul-sum-max-avgpool-logsumexp-logsumexp
+      - level2-020-convtranspose3d-sum-residualadd-multiply-residualadd
+      - level2-023-conv3d-groupnorm-mean
+      - level2-025-conv2d-min-tanh-tanh
+      - level2-027-conv3d-hardswish-groupnorm-mean
+      - level2-029-matmul-mish-mish
+      - level2-030-gemm-groupnorm-hardtanh
+      - level2-032-conv2d-scaling-min
+      - level2-034-convtranspose3d-layernorm-gelu-scaling
+      - level2-038-convtranspose3d-avgpool-clamp-softmax-multiply
+      - level2-039-gemm-scale-batchnorm
+      - level2-040-matmul-scaling-residualadd
+      - level2-044-convtranspose2d-multiply-globalavgpool-globalavgpool-mean
+      - level2-045-gemm-sigmoid-logsumexp
+      - level2-046-conv2d-subtract-tanh-subtract-avgpool
+      - level2-047-conv3d-mish-tanh
+      - level2-050-convtranspose3d-scaling-avgpool-biasadd-scaling
+      - level2-053-gemm-scaling-hardtanh-gelu
+      - level2-054-conv2d-multiply-leakyrelu-gelu
+      - level2-056-matmul-sigmoid-sum
+      - level2-060-convtranspose3d-swish-groupnorm-hardswish
+      - level2-062-matmul-groupnorm-leakyrelu-sum
+      - level2-064-gemm-logsumexp-leakyrelu-leakyrelu-gelu-gelu
+      - level2-065-conv2d-avgpool-sigmoid-sum
+      - level2-068-matmul-min-subtract
+      - level2-069-conv2d-hardswish-relu
+      - level2-072-convtranspose3d-batchnorm-avgpool-avgpool
+      - level2-073-conv2d-batchnorm-scaling
+      - level2-075-gemm-groupnorm-min-biasadd
+      - level2-077-convtranspose3d-scale-batchnorm-globalavgpool
+      - level2-079-conv3d-multiply-instancenorm-clamp-multiply-max
+      - level2-080-gemm-max-subtract-gelu
+      - level2-084-gemm-batchnorm-scaling-softmax
+      - level2-085-conv2d-groupnorm-scale-maxpool-clamp
+      - level2-089-convtranspose3d-maxpool-softmax-subtract-swish-max
+      - level2-090-conv3d-leakyrelu-sum-clamp-gelu
+      - level2-092-conv2d-groupnorm-tanh-hardswish-residualadd-logsumexp
+      - level2-093-convtranspose2d-add-min-gelu-multiply
+      - level2-094-gemm-biasadd-hardtanh-mish-groupnorm
+      - level2-095-matmul-add-swish-tanh-gelu-hardtanh
+      - level2-098-matmul-avgpool-gelu-scale-max
+      - level2-100-convtranspose3d-clamp-min-divide

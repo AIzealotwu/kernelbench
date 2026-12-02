@@ -1,0 +1,125 @@
+# Harbor job config: kernelbench-level1 (NVIDIA GPU: A100 / H100 / L40S). Framework pinned to harbor==0.23.0.
+# Run from the repository root with the model configured in PenguinHarness (see README.md):
+#   export PYTHONPATH="$ADAPTER_DIR:$(pwd)/adapters"
+#   uvx --from harbor==0.23.0 harbor run -c kernelbench-level1/job.yaml --job-name kernelbench-level1-attempt-1 -y
+# Single-GPU deterministic timing requires n_concurrent_trials: 1.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+environment:
+  extra_docker_compose:
+    - docker/gpu-compose.yaml
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: penguin-go/deepseek-flash
+    override_timeout_sec: 1200
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: max
+      penguin_version: "0.2.20"
+      run_timeout: 15m
+      max_turns: 100
+      time_budget_note: "Your run is stopped after 15m of wall-clock time (or 100 turns); whatever /workspace/model_new.py holds at that point is graded. Write a first complete answer early and refine it."
+datasets:
+  - path: kernelbench-level1/tasks
+    task_names:
+      - level1-001-square-matrix-multiplication
+      - level1-002-standard-matrix-multiplication
+      - level1-003-batched-matrix-multiplication
+      - level1-004-matrix-vector-multiplication
+      - level1-005-matrix-scalar-multiplication
+      - level1-006-matmul-with-large-k-dimension
+      - level1-007-matmul-with-small-k-dimension
+      - level1-008-matmul-with-irregular-shapes
+      - level1-009-tall-skinny-matrix-multiplication
+      - level1-010-3d-tensor-matrix-multiplication
+      - level1-011-4d-tensor-matrix-multiplication
+      - level1-012-matmul-with-diagonal-matrices
+      - level1-013-matmul-for-symmetric-matrices
+      - level1-014-matmul-for-upper-triangular-matrices
+      - level1-015-matmul-for-lower-triangular-matrices
+      - level1-016-matmul-with-transposed-a
+      - level1-017-matmul-with-transposed-b
+      - level1-018-matmul-with-transposed-both
+      - level1-019-relu
+      - level1-020-leakyrelu
+      - level1-021-sigmoid
+      - level1-022-tanh
+      - level1-023-softmax
+      - level1-024-logsoftmax
+      - level1-025-swish
+      - level1-026-gelu
+      - level1-027-selu
+      - level1-028-hardsigmoid
+      - level1-029-softplus
+      - level1-030-softsign
+      - level1-031-elu
+      - level1-032-hardtanh
+      - level1-033-batchnorm
+      - level1-034-instancenorm
+      - level1-035-groupnorm
+      - level1-036-rmsnorm
+      - level1-037-frobeniusnorm
+      - level1-038-l1norm
+      - level1-039-l2norm
+      - level1-040-layernorm
+      - level1-041-max-pooling-1d
+      - level1-042-max-pooling-2d
+      - level1-043-max-pooling-3d
+      - level1-044-average-pooling-1d
+      - level1-045-average-pooling-2d
+      - level1-046-average-pooling-3d
+      - level1-047-sum-reduction-over-a-dimension
+      - level1-048-mean-reduction-over-a-dimension
+      - level1-049-max-reduction-over-a-dimension
+      - level1-050-conv-standard-2d-square-input-square-kernel
+      - level1-051-argmax-over-a-dimension
+      - level1-052-argmin-over-a-dimension
+      - level1-053-min-reduction-over-a-dimension
+      - level1-054-conv-standard-3d-square-input-square-kernel
+      - level1-055-conv-standard-2d-asymmetric-input-square-kernel
+      - level1-056-conv-standard-2d-asymmetric-input-asymmetric-kernel
+      - level1-057-conv-transposed-2d-square-input-square-kernel
+      - level1-058-conv-transposed-3d-asymmetric-input-asymmetric-kernel
+      - level1-059-conv-standard-3d-asymmetric-input-square-kernel
+      - level1-060-conv-standard-3d-square-input-asymmetric-kernel
+      - level1-061-conv-transposed-3d-square-input-square-kernel
+      - level1-062-conv-standard-2d-square-input-asymmetric-kernel
+      - level1-063-conv-standard-2d-square-input-square-kernel
+      - level1-064-conv-transposed-1d
+      - level1-065-conv-transposed-2d-square-input-asymmetric-kernel
+      - level1-066-conv-standard-3d-asymmetric-input-asymmetric-kernel
+      - level1-067-conv-standard-1d
+      - level1-068-conv-transposed-3d-square-input-asymmetric-kernel
+      - level1-069-conv-transposed-2d-asymmetric-input-asymmetric-kernel
+      - level1-070-conv-transposed-3d-asymmetric-input-square-kernel
+      - level1-071-conv-transposed-2d-asymmetric-input-square-kernel
+      - level1-072-conv-transposed-3d-asymmetric-input-asymmetric-kernel-strided-padded-grouped
+      - level1-073-conv-transposed-3d-asymmetric-input-square-kernel-strided-padded-grouped
+      - level1-074-conv-transposed-1d-dilated
+      - level1-075-conv-transposed-2d-asymmetric-input-asymmetric-kernel-strided-grouped-padded-dilated
+      - level1-076-conv-standard-1d-dilated-strided
+      - level1-077-conv-transposed-3d-square-input-square-kernel-padded-dilated-strided
+      - level1-078-conv-transposed-2d-asymmetric-input-asymmetric-kernel-padded
+      - level1-079-conv-transposed-1d-asymmetric-input-square-kernel-padded-strided-dilated
+      - level1-080-conv-standard-2d-square-input-asymmetric-kernel-dilated-padded
+      - level1-081-conv-transposed-2d-asymmetric-input-square-kernel-dilated-padded-strided
+      - level1-082-conv-depthwise-2d-square-input-square-kernel
+      - level1-083-conv-depthwise-2d-square-input-asymmetric-kernel
+      - level1-084-conv-depthwise-2d-asymmetric-input-square-kernel
+      - level1-085-conv-depthwise-2d-asymmetric-input-asymmetric-kernel
+      - level1-086-conv-depthwise-separable-2d
+      - level1-087-conv-pointwise-2d
+      - level1-088-mingptnewgelu
+      - level1-089-cumsum
+      - level1-090-cumprod
+      - level1-091-cumsum-reverse
+      - level1-092-cumsum-exclusive
+      - level1-093-masked-cumsum
+      - level1-094-mseloss
+      - level1-095-crossentropyloss
+      - level1-096-huberloss
+      - level1-097-scaleddotproductattention
+      - level1-098-kldivloss
+      - level1-099-tripletmarginloss
+      - level1-100-hingeloss

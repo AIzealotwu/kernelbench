@@ -88,7 +88,7 @@ def main() -> int:
 
     # Verify already-vendored canonical tasks and split directories
     tasks = sorted(p.name for p in canonical_dir.iterdir() if p.is_dir()) if canonical_dir.is_dir() else []
-    split_dirs = sorted(p.name for p in data_dir.glob("penguinharness-benchmark-kernelbench-*") if p.is_dir())
+    split_dirs = sorted(p.name for p in data_dir.glob("kernelbench-*") if p.is_dir())
     split_manifests = sorted(p.name for p in (data_dir / "splits").glob("*.json")) if (data_dir / "splits").is_dir() else []
     summary = {
         "status": "ready",
